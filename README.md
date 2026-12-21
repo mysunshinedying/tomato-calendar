@@ -48,7 +48,7 @@ python packaging/build.py
 
 [@mysunshinedying](https://github.com/mysunshinedying)
 
-개발은 Python으로 Claude를 통하여 바이브코딩으로 만들었습니다.
+개발은 Claude를 통해 바이브코딩으로 만들었습니다.
 유지보수는 정기적으로 이루어질 예정입니다.
 
 버그는 [Issues](https://github.com/mysunshinedying/tomato-calendar/issues)나 앱의 프로그램 정보에 있는 메일로 알려주세요.
