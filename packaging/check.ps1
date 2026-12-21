@@ -7,7 +7,10 @@ $data = "$env:APPDATA\$($app.id)"
 $out = New-Item -ItemType Directory -Force "$PSScriptRoot/../check"
 
 function Install($options) {
-    $p = Start-Process $setup $options -PassThru -Wait
+    # -Wait는 설치가 끝나고 켜진 앱까지 기다리므로 쓰지 않는다
+    $p = Start-Process $setup $options -PassThru
+    $null = $p.Handle
+    if (-not $p.WaitForExit(120000)) { Shot "stuck"; throw "설치가 2분 안에 끝나지 않았습니다" }
     if ($p.ExitCode -ne 0) { throw "설치 실패: $($p.ExitCode)" }
 }
 function Shot($name) {
