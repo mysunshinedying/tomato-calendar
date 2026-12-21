@@ -18,8 +18,8 @@ function Shot($name) {
     $image.Save("$out/$name.png")
 }
 function Alive($name) {
-    if (-not (Get-Process $app.exe -ErrorAction SilentlyContinue)) { throw "$name: 앱이 꺼져 있습니다" }
-    if (Test-Path "$data\error.log") { Get-Content "$data\error.log" -Encoding utf8; throw "$name: 오류 기록이 있습니다" }
+    if (-not (Get-Process $app.exe -ErrorAction SilentlyContinue)) { throw "${name}: 앱이 꺼져 있습니다" }
+    if (Test-Path "$data\error.log") { Get-Content "$data\error.log" -Encoding utf8; throw "${name}: 오류 기록이 있습니다" }
 }
 
 Install "/S"
