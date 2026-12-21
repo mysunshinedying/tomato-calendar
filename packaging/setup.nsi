@@ -1,7 +1,10 @@
 Unicode true
+!ifdef X64
 Target amd64-unicode
+!endif
 !include MUI2.nsh
 !include FileFunc.nsh
+!include x64.nsh
 Name "${NAME}"
 OutFile "${OUT}"
 RequestExecutionLevel user
@@ -56,6 +59,13 @@ VIAddVersionKey /LANG=1042 "CompanyName" "${MAKER}"
   Delete "$INSTDIR\vcruntime140_1.dll"
   Delete "$INSTDIR\${EXE}.exe"
 !macroend
+
+Function .onInit
+  ${IfNot} ${RunningX64}
+    MessageBox MB_ICONSTOP "64비트 윈도우에서만 쓸 수 있습니다."
+    Abort
+  ${EndIf}
+FunctionEnd
 
 Section "${NAME} (필수)"
   SectionIn RO

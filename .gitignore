@@ -14,3 +14,4 @@ credentials.json
 *.db
 *.db-*
 *.log
+check/

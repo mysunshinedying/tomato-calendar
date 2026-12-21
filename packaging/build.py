@@ -140,7 +140,11 @@ def main():
     setup = OUT / f"{APP['exe']}_Setup_{VERSION}.exe"
     values = {"ID": APP["id"], "EXE": APP["exe"], "NAME": APP["name"], "OLD": APP["old_name"], "VER": VERSION, "RUN": APP["run"], "WHAT": APP["what"],
               "PKG": APP["package"], "MAKER": APP["maker"], "SRC": app, "ICO": icon, "OUT": setup, "SIZE": size}
-    run(makensis(), "-V2", "-INPUTCHARSET", "UTF8", *[f"-D{k}={v}" for k, v in values.items()], HERE / "setup.nsi")
+    nsis = makensis()
+    stubs = [Path(nsis).parent / "Stubs", Path("/usr/share/nsis/Stubs")]
+    if any((d / "lzma_solid-amd64-unicode").exists() for d in stubs):
+        values["X64"] = 1
+    run(nsis, "-V2", "-INPUTCHARSET", "UTF8", *[f"-D{k}={v}" for k, v in values.items()], HERE / "setup.nsi")
     with zipfile.ZipFile(setup.with_suffix(".zip"), "w", zipfile.ZIP_STORED) as z:
         z.write(setup, setup.name)
     shutil.rmtree(WORK, ignore_errors=True)
