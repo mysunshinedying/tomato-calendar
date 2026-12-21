@@ -1,0 +1,8 @@
+이 프로그램의 코드는 MIT 라이선스입니다 (LICENSE.txt). 다음 공개 소프트웨어와 그림을 함께 담고 있습니다.
+
+- Python 3.12 (PSF License): Python.txt
+- Qt 6, PySide6, Shiboken6 (LGPL v3): LGPL-3.txt, GPL-3.txt
+  소스: https://code.qt.io , https://download.qt.io/official_releases/
+  고치지 않은 원본 DLL이며, 설치 폴더의 lib\PySide6 와 lib\shiboken6 안의 파일을 같은 버전의 다른 빌드로 바꿔 쓸 수 있습니다.
+- SUIT 글꼴 (SIL Open Font License 1.1): SUIT.txt
+- 아이콘: Phosphor Icons (MIT)에 바탕색을 넣어 만들었습니다: Phosphor-Icons-MIT.txt

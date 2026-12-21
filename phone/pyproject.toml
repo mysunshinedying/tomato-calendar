@@ -1,0 +1,23 @@
+[project]
+name = "mycalendar"
+version = "1.0.4"
+description = "케첩 달력"
+requires-python = ">=3.10"
+dependencies = ["flet==1.1.4", "certifi"]
+
+[tool.flet]
+org = "com.mango"
+product = "케첩 달력"
+artifact = "mycalendar"
+company = "mysunshinedying"
+build_number = 5
+
+[tool.flet.app]
+path = "src"
+
+[tool.flet.splash]
+color = "#faf8fc"
+android = true
+
+[tool.flet.android.permission]
+"android.permission.INTERNET" = true

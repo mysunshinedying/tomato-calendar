@@ -1,0 +1,41 @@
+name: 설치 파일 만들기
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: x64
+      - name: NSIS 준비
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+      - name: 만들기
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq "tag") { $env:VERSION = $env:GITHUB_REF_NAME.TrimStart("v") }
+          $env:REPO = $env:GITHUB_REPOSITORY
+          python packaging/build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: dist/*
+      - name: 초안으로 배포 올리기 (확인한 뒤 직접 공개)
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME (Get-ChildItem dist -File).FullName --draft --generate-notes --title $env:GITHUB_REF_NAME

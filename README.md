@@ -1,0 +1,52 @@
+# 토마토 캘린더
+
+윈도우 바탕화면에 붙어 있는 달력입니다. 안드로이드 폰 앱(케첩 달력)과 함께 쓸 수 있습니다.
+
+## 설치
+
+1. [최신 버전](https://github.com/mysunshinedying/tomato-calendar/releases/latest)에서 `TomatoCalendar_Setup_….exe`를 받습니다. (exe가 막히면 zip을 받아 압축을 풀어주세요.)
+2. 실행해서 설치합니다. 윈도우 10/11 64비트용이고, 파이썬은 없어도 됩니다.
+
+아직 전자서명이 없어서 "Windows의 PC 보호" 창이 뜰 수 있습니다. 위 주소에서 받은 파일이면 **추가 정보 → 실행**을 누르면 됩니다.
+
+새 버전이 나오면 앱이 알려주고, 원할 때 업데이트할 수 있습니다.
+
+## 할 수 있는 것
+
+- 날짜를 더블클릭해서 바로 입력 (`19:30 저녁 약속`처럼 쓰면 시간도 알아서)
+- 분류 6개와 색, 분류별로 골라 보기, 이름 바꾸기
+- 음력, 24절기, 공휴일
+- 파스텔 테마 4개와 어두운 버전, 위쪽 그림, 스티커, 투명도
+- 하루 한 번 자동 백업, 되돌리기
+
+## 여러 기기에서 쓰기
+
+본인의 무료 Firebase 프로젝트를 연결하면 됩니다. Firestore 데이터베이스를 만들고, 프로젝트 설정 → 서비스 계정 → **새 비공개 키 생성**으로 받은 `.json` 파일을 앱에서 고르세요. **이 파일이 있으면 누구나 내용을 볼 수 있으니 다른 사람에게 보내거나 올리지 마세요.**
+
+## 개인정보
+
+- 적은 내용은 내 컴퓨터(`%APPDATA%`)에만 저장됩니다. 만든 사람에게는 아무것도 전송되지 않습니다.
+- 연동을 켰을 때만 본인의 Firebase로 내용을 보냅니다.
+- 새 버전이 있는지 하루에 한 번쯤 GitHub에 물어봅니다.
+
+## 폰 앱
+
+코드는 [phone](phone)에 있습니다. 최신 버전에서 `.apk`를 받아 설치하고, PC와 같은 키 파일을 고르면 일정이 맞춰집니다.
+
+## 직접 만들기
+
+파이썬 3.12(x64), NSIS, MinGW-w64가 있는 윈도우에서:
+
+```
+python packaging/build.py
+```
+
+코드만 바로 실행하려면 `pip install PySide6-Essentials` 뒤에 `python app.pyw`를 실행하세요.
+
+## 만든 사람
+
+[@mysunshinedying](https://github.com/mysunshinedying)이 AI인 Claude를 써서 바이브코딩으로 만들었고, 유지보수도 정기적으로 합니다. 버그는 [Issues](https://github.com/mysunshinedying/tomato-calendar/issues)나 앱의 프로그램 정보에 있는 메일로 알려주세요.
+
+## 라이선스
+
+코드는 [MIT](LICENSE)입니다. 아이콘은 [Phosphor Icons](https://phosphoricons.com) (MIT), 글꼴은 [SUIT](https://sun.fo/suit) (OFL 1.1)입니다. 전체 목록은 [licenses](licenses)에 있습니다.

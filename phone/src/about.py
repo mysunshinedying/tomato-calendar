@@ -1,0 +1,6 @@
+"""프로그램 정보에 보이는 글."""
+VERSION = "1.0.4"
+TITLE = f"케첩 달력 {VERSION}"
+STORY = "만든 사람 @mysunshinedying\n아이콘 Phosphor Icons (MIT)\nAI인 Claude를 써서 바이브코딩으로 만들었습니다.\n유지보수는 만든 사람이 맡아 정기적으로 합니다."
+BUGS = "버그를 발견하면 아래 주소로 메일을 보내주세요. 쓰는 버전과 언제, 무엇을 하다가 생겼는지, 화면 캡처를 함께 보내주시면 큰 도움이 됩니다."
+CONTACT = "bizecommission@gmail.com"

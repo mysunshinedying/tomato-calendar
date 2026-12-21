@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+dist/
+build/
+.flet/
+storage/
+
+# 절대 올리지 않을 것: 서명 키, Firebase 키, 개인 기록
+*.jks
+*.keystore
+key.txt
+*firebase*key*.json
+credentials.json
+*.db
+*.db-*
+*.log

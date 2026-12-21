@@ -1,0 +1,11 @@
+{
+  "name": "토마토 캘린더",
+  "old_name": "내 캘린더",
+  "id": "MyCalendar",
+  "exe": "TomatoCalendar",
+  "package": "mycal",
+  "run": "MyDesktopCalendar",
+  "what": "일정",
+  "maker": "@mysunshinedying",
+  "version": "1.0.0"
+}
