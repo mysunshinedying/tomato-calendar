@@ -4,10 +4,9 @@ import traceback
 from pathlib import Path
 
 from PySide6.QtCore import QLockFile, QProcess, QTimer
-from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
-from . import fontlist, importer, theme, winpin
+from . import fontlist, importer, ownicon, theme, winpin
 from .link import Link, LinkDialog
 from .panels import About, style
 from .store import NAMES, Store
@@ -43,7 +42,7 @@ def main():
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
     app.setApplicationName("토마토 캘린더")
-    icon = QIcon(str(HERE / "data" / "icon.ico"))
+    icon = ownicon.get(folder, HERE / "data" / "icon.ico")
     app.setWindowIcon(icon)
     lock = QLockFile(str(folder / "running.lock"))
     lock.setStaleLockTime(0)
@@ -115,6 +114,19 @@ def main():
     tray.activated.connect(lambda why: win.peek() if why == QSystemTrayIcon.DoubleClick else None)
     tray.show()
     update = Updater("토마토 캘린더", store, tray, lambda: style(win.t), leave)
+
+    def change_icon(source):
+        """source가 None이면 기본 아이콘으로 돌린다."""
+        if source is None:
+            ownicon.reset(folder)
+        elif not ownicon.choose(folder, source):
+            return QMessageBox.information(None, "아이콘", "읽을 수 없는 그림입니다.")
+        now = ownicon.get(folder, HERE / "data" / "icon.ico")
+        app.setWindowIcon(now)
+        tray.setIcon(now)
+        ownicon.dress_shortcuts(folder, "토마토 캘린더")
+
+    win.menu.actions_["icon"] = change_icon
     win.menu.actions_["about"] = lambda: About(update, style(win.t)).exec()
 
     def watch():

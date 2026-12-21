@@ -40,10 +40,13 @@ Alive "처음 실행"
 Shot "first"
 
 # 켜진 채로 덮어 설치 (자동 업데이트와 같은 방법). 파일이 하나도 빠지지 않고 다시 켜져야 한다
+Copy-Item "$PSScriptRoot/../$($app.package)/data/icon.ico" "$data\icon.ico"
 Install "/S /UPDATE"
 Start-Sleep 10
 Alive "업데이트 뒤"
 Shot "updated"
+$link = (New-Object -ComObject WScript.Shell).CreateShortcut([IO.Path]::Combine([Environment]::GetFolderPath("Desktop"), "$($app.name).lnk"))
+if ($link.IconLocation -notlike "$data\icon.ico*") { throw "고른 아이콘이 유지되지 않았습니다: $($link.IconLocation)" }
 $again = (Get-ChildItem $home_ -Recurse -File).Count
 if ($again -ne $count) { throw "업데이트 뒤 파일 수가 다릅니다: $count -> $again" }
 

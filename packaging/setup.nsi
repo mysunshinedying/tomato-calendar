@@ -60,6 +60,13 @@ VIAddVersionKey /LANG=1042 "CompanyName" "${MAKER}"
   Delete "$INSTDIR\${EXE}.exe"
 !macroend
 
+; 사용자가 고른 아이콘이 있으면 바로가기에도 그것을 쓴다
+Function FindIcon
+  StrCpy $4 "$INSTDIR\${EXE}.exe"
+  IfFileExists "$APPDATA\${ID}\icon.ico" 0 +2
+  StrCpy $4 "$APPDATA\${ID}\icon.ico"
+FunctionEnd
+
 Function .onInit
   ${IfNot} ${RunningX64}
     MessageBox MB_ICONSTOP "64비트 윈도우에서만 쓸 수 있습니다."
@@ -94,7 +101,8 @@ Section "${NAME} (필수)"
   WriteUninstaller "$INSTDIR\uninstall.exe"
   Delete "$SMPROGRAMS\${OLD}.lnk"  ; 이름이 바뀌기 전의 바로가기
   Delete "$DESKTOP\${OLD}.lnk"
-  CreateShortcut "$SMPROGRAMS\${NAME}.lnk" "$INSTDIR\${EXE}.exe"
+  Call FindIcon
+  CreateShortcut "$SMPROGRAMS\${NAME}.lnk" "$INSTDIR\${EXE}.exe" "" "$4"
   WriteRegStr HKCU "${UNKEY}" "DisplayName" "${NAME}"
   WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "${VER}"
   WriteRegStr HKCU "${UNKEY}" "Publisher" "${MAKER}"
@@ -120,7 +128,8 @@ Section "바탕화면에 바로가기 만들기"
   IfFileExists "$DESKTOP\${NAME}.lnk" make done
   make:
   Delete "$DESKTOP\${NAME}.lnk"
-  CreateShortcut "$DESKTOP\${NAME}.lnk" "$INSTDIR\${EXE}.exe"
+  Call FindIcon
+  CreateShortcut "$DESKTOP\${NAME}.lnk" "$INSTDIR\${EXE}.exe" "" "$4"
   done:
 SectionEnd
 

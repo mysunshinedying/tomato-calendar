@@ -4,11 +4,11 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtGui import QColor, QCursor, QGuiApplication, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (QAbstractButton, QColorDialog, QDialog, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QMenu,
                                QComboBox, QLineEdit, QPushButton, QSizePolicy, QSlider, QVBoxLayout, QWidget)
 
-from . import about, fontlist, theme
+from . import about, fontlist, ownicon, theme
 from .store import split_time
 
 ARROW = (Path(__file__).parent / "data" / "down.png").as_posix()
@@ -549,6 +549,8 @@ class SettingsMenu(QFrame):
             buttons.append(("폰 연동", "", lambda: (self.hide(), self.actions_["link"]())))
         if "import" in self.actions_:
             buttons.append(("DesktopCal 일정 가져오기", "", lambda: (self.hide(), self.actions_["import"]())))
+        if "icon" in self.actions_:
+            buttons.append(("앱 아이콘 바꾸기", "", self.change_icon))
         if "about" in self.actions_:
             buttons.append(("프로그램 정보", "", lambda: (self.hide(), self.actions_["about"]())))
         if "quit" in self.actions_:
@@ -560,6 +562,18 @@ class SettingsMenu(QFrame):
             last = i == len(buttons) - 1 and i % 2 == 0
             row.addWidget(b, i // 2, i % 2, 1, 2 if last else 1)
         self.box.addLayout(row)
+
+    def change_icon(self):
+        m = QMenu(self)
+        m.addAction("내 그림으로 바꾸기", self.pick_icon)
+        m.addAction("기본 아이콘으로", lambda: self.actions_["icon"](None))
+        m.exec(QCursor.pos())
+
+    def pick_icon(self):
+        self.hide()
+        path, _ = QFileDialog.getOpenFileName(None, "앱 아이콘으로 쓸 그림", "", ownicon.FILES)
+        if path:
+            self.actions_["icon"](path)
 
     def settle(self):
         screen = QGuiApplication.screenAt(self.corner) or QGuiApplication.primaryScreen()
