@@ -45,10 +45,23 @@ Install "/S /UPDATE"
 Start-Sleep 10
 Alive "업데이트 뒤"
 Shot "updated"
-$link = (New-Object -ComObject WScript.Shell).CreateShortcut([IO.Path]::Combine([Environment]::GetFolderPath("Desktop"), "$($app.name).lnk"))
-if ($link.IconLocation -notlike "$data\icon.ico*") { throw "고른 아이콘이 유지되지 않았습니다: $($link.IconLocation)" }
+function ShortcutIcon {
+    $item = (New-Object -ComObject Shell.Application).NameSpace([Environment]::GetFolderPath("Desktop")).ParseName("$($app.name).lnk")
+    if (-not $item) { throw "바탕화면 바로가기가 없습니다" }
+    $icon = ""
+    $null = $item.GetLink.GetIconLocation([ref]$icon)
+    $icon
+}
+if ((ShortcutIcon) -ne "$data\icon.ico") { throw "고른 아이콘이 유지되지 않았습니다: $(ShortcutIcon)" }
 $again = (Get-ChildItem $home_ -Recurse -File).Count
 if ($again -ne $count) { throw "업데이트 뒤 파일 수가 다릅니다: $count -> $again" }
+
+# 앱의 '기본으로' 단추가 쓰는 스크립트를 그대로 돌려본다
+$code = [regex]::Match((Get-Content "$PSScriptRoot/../$($app.package)/ownicon.py" -Raw -Encoding utf8), '(?s)script = """(.*?)"""').Groups[1].Value
+$env:APP_NAME = $app.name
+$env:APP_ICON = "$home_\$($app.exe).exe"
+powershell -NoProfile -EncodedCommand ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code)))
+if ((ShortcutIcon) -ne $env:APP_ICON) { throw "바로가기 아이콘을 바꾸지 못했습니다: $(ShortcutIcon)" }
 
 $p = Start-Process "$home_\uninstall.exe" "/S" -PassThru -Wait
 Start-Sleep 12

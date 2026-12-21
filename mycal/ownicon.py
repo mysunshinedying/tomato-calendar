@@ -68,10 +68,10 @@ def dress_shortcuts(folder, name):
     if sys.platform != "win32" or not getattr(sys, "frozen", False):
         return
     script = """
-$shell = New-Object -ComObject WScript.Shell
+$shell = New-Object -ComObject Shell.Application
 foreach ($place in 'Desktop', 'Programs') {
-  $file = [IO.Path]::Combine([Environment]::GetFolderPath($place), $env:APP_NAME + '.lnk')
-  if (Test-Path -LiteralPath $file) { $link = $shell.CreateShortcut($file); $link.IconLocation = $env:APP_ICON + ',0'; $link.Save() }
+  $item = $shell.NameSpace([Environment]::GetFolderPath($place)).ParseName($env:APP_NAME + '.lnk')
+  if ($item) { $link = $item.GetLink; $link.SetIconLocation($env:APP_ICON, 0); $link.Save() }
 }
 Add-Type -Namespace Win -Name Shell -MemberDefinition '[DllImport("shell32.dll")] public static extern void SHChangeNotify(int e, uint f, IntPtr a, IntPtr b);'
 [Win.Shell]::SHChangeNotify(0x08000000, 0, [IntPtr]::Zero, [IntPtr]::Zero)
