@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
+import androidx.glance.LocalSize
 import androidx.glance.GlanceModifier
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -214,7 +215,9 @@ open class MonthBase(private val big: Boolean) : GlanceAppWidget() {
 
 /** ④ ①+② 합친 4×2: 왼쪽 점 있는 작은 달력, 오른쪽 일정 */
 class WideWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Single
+    // 왼쪽 달력·오른쪽 일정의 폭을 실제 위젯 크기로 정해준다. 둘 다 비율(weight)로 두면 앱을 다녀온 뒤 다시 그릴 때
+    // 오른쪽 일정 쪽이 폭을 다 가져가서 달력이 사라지는 일이 있었다.
+    override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val core = Core.init(context)
@@ -224,15 +227,16 @@ class WideWidget : GlanceAppWidget() {
         val first = u.today.withDayOfMonth(1)
         val found = core.store.between(first.toString(), first.plusMonths(1).minusDays(1).toString())
         provideContent {
+            val half = ((LocalSize.current.width - 24.dp - 19.dp) / 2).coerceAtLeast(60.dp)
             Frame(pal, alpha) {
                 Row(GlanceModifier.fillMaxSize()) {
-                    Column(GlanceModifier.defaultWeight().fillMaxHeight()) {
+                    Column(GlanceModifier.width(half).fillMaxHeight()) {
                         MonthGrid(context, core, pal, false, true, found, first, u.today)
                     }
                     Spacer(GlanceModifier.width(8.dp))
                     Box(GlanceModifier.width(1.dp).fillMaxHeight().background(cp(pal.line))) {}
                     Spacer(GlanceModifier.width(10.dp))
-                    EventsPart(context, pal, u, GlanceModifier.defaultWeight().fillMaxHeight())
+                    EventsPart(context, pal, u, GlanceModifier.width(half).fillMaxHeight())
                 }
             }
         }

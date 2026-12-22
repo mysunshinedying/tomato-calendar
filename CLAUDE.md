@@ -37,13 +37,13 @@
 ## 릴리스
 - PC: `packaging/app.json` 버전 올리기 → push → Actions의 release.yml을 `workflow_dispatch`, version 입력 → 초안 생성 → 사용자가 설명 붙이고 Publish. 앱이 자동으로 업데이트 알림.
 - 폰: 서명 키로 `assembleRelease`(키는 환경 변수 `TOMATO_KEYSTORE` 등으로). APK는 사용자에게 파일로 주고, 사용자가 릴리스에 직접 첨부한다.
-- 버전 번호: 앞으로 PC와 폰을 같은 번호로 맞춘다. 폰은 이름(versionName)은 같게 두고 내부 번호(versionCode)만 올려도 된다(지금 13).
+- 버전 번호: 앞으로 PC와 폰을 같은 번호로 맞춘다. 폰은 이름(versionName)은 같게 두고 내부 번호(versionCode)만 올려도 된다(지금 14 = 1.0.7).
 - 릴리스 설명은 한국어로 "새 기능 / 고친 점 / 알아두기" 형식으로 정리해서 사용자에게 준다.
 
 ## 지금 상태 (2026-12-23)
 - 공개된 최신: PC v1.0.5. (짝꿍 앱 브로콜리 스케줄러: github.com/mysunshinedying/broccoli-scheduler, 바탕화면에 같이 붙으면 브로콜리가 캘린더 바로 위에 선다)
 - v1.0.6 초안: PC는 테마를 연동으로 올리는 기능(폰이 따라가게). 폰은 Kotlin 1.0.6(versionCode 13: 화면 색, 다크 모드, 위젯 4종, 위젯 밝기·투명도, 30분마다 백그라운드 동기화). APK는 사용자가 릴리스에 첨부.
-- v1.0.7 초안(PC만, 폰은 1.0.6 그대로): Win+D 뒤 다른 프로그램 창(항상 위·작업 표시줄에 안 보이는 에그투두 포함)을 꺼내도 캘린더가 위에 남던 문제. `winpin.someone_else_in_front`: 앞에 있는 창이 다른 프로그램이면 '바탕화면 보기' 상태를 끝낸다. 브로콜리 winpin도 같은 코드.
+- v1.0.7: 폰도 1.0.7(versionCode 14, 4×2 위젯이 앱을 다녀온 뒤 달력이 사라지던 것 — 양쪽 폭을 비율 대신 실제 크기 SizeMode.Exact·LocalSize로). APK는 사용자가 릴리스에 첨부. PC: Win+D 뒤 다른 프로그램 창(항상 위·작업 표시줄에 안 보이는 에그투두 포함)을 꺼내도 캘린더가 위에 남던 문제. `winpin.someone_else_in_front`: 앞에 있는 창이 다른 프로그램이면 '바탕화면 보기' 상태를 끝낸다. 브로콜리 winpin도 같은 코드.
 
 ## 할 일
 - `phone/`(Python 폰 앱) 지우기 (사용자 확인 뒤).

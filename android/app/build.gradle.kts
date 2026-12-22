@@ -12,8 +12,8 @@ android {
         applicationId = "com.mango.mycalendar"  // 예전 앱과 같아야 덮어 깔린다
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "1.0.6"
+        versionCode = 14
+        versionName = "1.0.7"
     }
 
     // 서명 키는 저장소에 두지 않는다. 빌드할 때 환경 변수로 넘긴다.
