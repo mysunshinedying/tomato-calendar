@@ -268,7 +268,7 @@ class Editor(QFrame):
         if not m.isEmpty():
             m.addSeparator()
         m.addAction("파일에서 고르기...", self.pic_from_file)
-        m.setIconSize(QSize(40, 40))
+        m.setStyleSheet("QMenu { icon-size: 40px; }")
         m.exec(self.pic_button.mapToGlobal(QPoint(0, self.pic_button.height())))
 
     def pic_from_file(self):
