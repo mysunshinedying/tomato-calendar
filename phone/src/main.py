@@ -323,11 +323,11 @@ class App:
             self.picks.append(ft.Container(text(name, 13, 700, text_align=ft.TextAlign.CENTER), on_click=pick, expand=True, height=38,
                                            alignment=ft.Alignment.CENTER))
 
-        self.again = []
+        self.repeat_boxes = []
         for kind, name in (("", "한 번만"), ("year", "매년"), ("lunar", "음력 매년")):
             async def pick_again(_, kind=kind):
                 self.set_repeat(kind)
-            self.again.append((kind, ft.Container(text(name, 13, text_align=ft.TextAlign.CENTER), on_click=pick_again, expand=True,
+            self.repeat_boxes.append((kind, ft.Container(text(name, 13, text_align=ft.TextAlign.CENTER), on_click=pick_again, expand=True,
                                                   height=34, alignment=ft.Alignment.CENTER)))
         self.lunar_note = text("음력 날짜가 없는 날이라 음력 매년은 쓸 수 없습니다.", 12, color=SUB, visible=False)
 
@@ -349,7 +349,7 @@ class App:
             padding=ft.Padding(0, 8, 0, 10), border=ft.Border(bottom=ft.BorderSide(1, LINE)))
         body = ft.Column([date, self.listing,
                           ft.Row([self.name, clock], spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER),
-                          ft.Container(ft.Row([b for _, b in self.again], spacing=4), padding=ft.Padding(0, 4, 0, 6)),
+                          ft.Container(ft.Row([b for _, b in self.repeat_boxes], spacing=4), padding=ft.Padding(0, 4, 0, 6)),
                           self.lunar_note, self.problem, self.new], spacing=0, scroll=ft.ScrollMode.AUTO, expand=True)
         self.start(None)
         self.opened += 1
@@ -459,7 +459,7 @@ class App:
             kind = ""
         self.repeat = kind
         self.lunar_note.visible = False
-        for k, box in self.again:
+        for k, box in self.repeat_boxes:
             box.bgcolor = SOFT if k == kind else PAPER
             box.border = ft.Border.all(2 if k == kind else 1, INK if k == kind else ACCENT)
             box.opacity = .4 if k == "lunar" and not lunar else 1

@@ -10,7 +10,7 @@ org = "com.mango"
 product = "토마토 캘린더"
 artifact = "mycalendar"
 company = "mysunshinedying"
-build_number = 8
+build_number = 9
 
 [tool.flet.app]
 path = "src"
