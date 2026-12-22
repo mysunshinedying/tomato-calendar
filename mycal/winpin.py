@@ -4,6 +4,7 @@
 그래서 아이콘이 놓인 바탕화면 창을 찾아 항상 그 바로 위에 둔다. '바탕화면 보기'(Win+D)는
 바탕화면 창을 다른 창들 위로 끌어올리는 방식이라, 그동안에는 달력도 같이 위로 올린다.
 """
+import os
 import sys
 
 WINDOWS = sys.platform == "win32"
@@ -30,6 +31,13 @@ if WINDOWS:
     IsWindow = _api("IsWindow", wintypes.BOOL, HWND)
     IsWindowVisible = _api("IsWindowVisible", wintypes.BOOL, HWND)
     IsIconic = _api("IsIconic", wintypes.BOOL, HWND)
+    GetForegroundWindow = _api("GetForegroundWindow", HWND)
+    GetClassName = _api("GetClassNameW", c_int, HWND, wintypes.LPWSTR, c_int)
+    GetWindowThreadProcessId = _api("GetWindowThreadProcessId", wintypes.DWORD, HWND, ctypes.POINTER(wintypes.DWORD))
+    # 작업 표시줄·시작 메뉴·바탕화면처럼 '다른 창을 쓰는 중'으로 치지 않을 창들
+    SHELL = {"Shell_TrayWnd", "Shell_SecondaryTrayWnd", "NotifyIconOverflowWindow", "TopLevelWindowForOverflowXamlIsland",
+             "Progman", "WorkerW", "Windows.UI.Core.CoreWindow", "XamlExplorerHostIslandWindow", "ForegroundStaging",
+             "MultitaskingViewFrame", "TaskListThumbnailWnd"}
     GetWindowLong = _api("GetWindowLongW", ctypes.c_long, HWND, c_int)
     SetWindowPos = _api("SetWindowPos", wintypes.BOOL, HWND, HWND, c_int, c_int, c_int, c_int, UINT)
     CreateWindowEx = _api("CreateWindowExW", HWND, wintypes.DWORD, LPCWSTR, LPCWSTR, wintypes.DWORD, c_int, c_int,
@@ -91,8 +99,23 @@ class DesktopPin:
                 after = self.slot(desktop)
             SetWindowPos(self.mark, after if after is not None else TOP, 0, 0, 0, 0, KEEP)
 
+    def someone_else_in_front(self, desktop):
+        """다른 프로그램 창을 앞으로 꺼내 쓰고 있는지. 항상 위·작업 표시줄에 안 보이는 창(에그투두 같은)도 센다."""
+        fg = GetForegroundWindow()
+        if not fg or fg in (self.hwnd, desktop, self.mark) or not IsWindowVisible(fg) or IsIconic(fg):
+            return False
+        pid = wintypes.DWORD()
+        GetWindowThreadProcessId(fg, ctypes.byref(pid))
+        if pid.value == os.getpid():
+            return False  # 이 앱의 메뉴·설정 창
+        name = ctypes.create_unicode_buffer(64)
+        GetClassName(fg, name, 64)
+        return name.value not in SHELL
+
     def ordinary_above(self, desktop):
-        """바탕화면 창보다 위에 보통 창이 보이고 있으면 '바탕화면 보기' 상태가 아니다."""
+        """바탕화면 창보다 위에 보통 창이 보이고 있거나 다른 창을 쓰는 중이면 '바탕화면 보기' 상태가 아니다."""
+        if self.someone_else_in_front(desktop):
+            return True
         w, n = GetWindow(desktop, GW_PREV), 0
         while w and n < 3000:
             if w != self.hwnd and IsWindowVisible(w) and not IsIconic(w):
