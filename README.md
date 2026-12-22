@@ -37,7 +37,7 @@
 
 ## 폰 앱
 
-코드는 [phone](phone)에 있습니다. 최신 버전에서 `.apk`를 받아 설치하고, PC와 같은 키 파일을 고르면 일정이 맞춰집니다.
+코드는 [phone](phone)에 있습니다. [최신 버전](https://github.com/mysunshinedying/tomato-calendar/releases/latest)에서 `.apk`를 받아 설치하고, PC와 같은 키 파일을 고르면 일정이 맞춰집니다.
 
 ## 직접 만들기
 
