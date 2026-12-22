@@ -12,7 +12,7 @@ android {
         applicationId = "com.mango.mycalendar"  // 예전 앱과 같아야 덮어 깔린다
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
+        versionCode = 11
         versionName = "1.0.6"
     }
 
@@ -54,6 +54,8 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("androidx.glance:glance-appwidget:1.1.1")  // 홈 화면 위젯
+    implementation("androidx.work:work-runtime-ktx:2.10.5")    // 앱을 안 열어도 위젯용으로 동기화
 
     // 시험: 휴대폰 없이 이 컴퓨터에서 저장소·동기화를 돌려본다 (PC 앱과 같은 결과가 나오는지)
     testImplementation("junit:junit:4.13.2")

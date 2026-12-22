@@ -11,64 +11,46 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.PrintWriter
-import java.io.StringWriter
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** 화면이 보는 상태와 동기화. 화면(Compose)은 rev가 바뀌면 다시 그린다. */
+/** 화면이 보는 상태. 저장소와 동기화는 Core가 맡고, 화면(Compose)은 rev가 바뀌면 다시 그린다. */
 class AppState(context: Context, private val scope: CoroutineScope) {
-    // 예전 Python 앱(Flet)이 쓰던 곳과 같다: 앱 전용 files/data
-    val folder = File(context.filesDir, "data").apply { mkdirs() }
-    val days = Days(folder, readDays(context))
-    val store = Store(folder, days) { AndroidDb(it) }
-    private val keyFile = File(folder, "firebase-key.json")
+    private val core = Core.init(context)
+    val days get() = core.days
+    val store get() = core.store
 
     var rev by mutableIntStateOf(0)        // 일정이 바뀔 때마다 올린다
     var lookRev by mutableIntStateOf(0)    // 화면 색 설정이 바뀔 때마다 올린다
-    var client: Sync.Client? by mutableStateOf(null)
-    var error: String? by mutableStateOf(null)
-    var last: LocalDateTime? by mutableStateOf(null)
+    var client: Sync.Client? by mutableStateOf(core.client)
+    var error: String? by mutableStateOf(core.error)
+    var last: LocalDateTime? by mutableStateOf(core.last)
     var day: LocalDate? by mutableStateOf(null)  // 열려 있는 날짜 화면
     var awake = true
-    private var syncing = false
-    private var again = false
     private var soonJob: Job? = null
+    private var widgetJob: Job? = null
 
     init {
-        if (keyFile.exists()) {
-            try {
-                client = Sync.Client(Sync.readKey(keyFile.readText()))
-            } catch (e: SyncError) {
-                error = e.message
-            }
-        }
         store.onChange = {
             rev++
             soonJob?.cancel()
             soonJob = scope.launch { delay(800); runSync() }
+            widgets()
         }
     }
 
-    // ── 화면 색 ──
-    fun palette(systemDark: Boolean): Palette {
-        val look = store.getString("look", "pc")
-        val bright = store.getString("bright", "system")
-        val pc = store.shared(LOOK)
-        val key = if (look == "pc") pc?.optString("key", "lavender") ?: "lavender" else look
-        val dark = when (bright) {
-            "pc" -> pc?.optBoolean("dark") ?: false
-            "system" -> systemDark
-            else -> bright == "dark"
-        }
-        val own = if (look == "pc") pc?.optJSONObject("own")?.optJSONObject(if (dark) "dark" else "light") else null
-        return Palette.from(Theme.make(key, dark, own))
+    /** 위젯은 잠깐 모아서 한 번에 새로 그린다 */
+    fun widgets() {
+        widgetJob?.cancel()
+        widgetJob = scope.launch { delay(400); withContext(Dispatchers.IO) { Core.refreshWidgets() } }
     }
+
+    fun palette(systemDark: Boolean): Palette = core.palette(systemDark)
 
     fun setLook(setting: String, value: String) {
         store.setString(setting, value)
         lookRev++
+        widgets()
     }
 
     // ── 연동 ──
@@ -78,42 +60,28 @@ class AppState(context: Context, private val scope: CoroutineScope) {
             store.resetSync()
             store.setString("sync_project", key.getString("project_id"))
         }
-        keyFile.writeText(text)
-        client = Sync.Client(key); error = null; last = null
+        core.keyFile.writeText(text)
+        core.loadKey()
+        pull()
+        last = null
     }
 
     fun cut() {
-        client = null; error = null; last = null
-        keyFile.delete()
+        core.keyFile.delete()
+        core.loadKey()
+        core.error = null; core.last = null
+        pull()
     }
 
-    fun log(e: Throwable) {
-        runCatching {
-            val w = StringWriter(); e.printStackTrace(PrintWriter(w))
-            File(folder, "error.log").appendText("${LocalDateTime.now()}\n$w\n")
-        }
-    }
+    private fun pull() { client = core.client; error = core.error; last = core.last }
+
+    fun log(e: Throwable) = core.log(e)
 
     suspend fun runSync() {
-        val c = client ?: return
-        if (syncing) { again = true; return }
-        syncing = true
-        var changed = false
-        try {
-            val result = withContext(Dispatchers.IO) { Sync.exchange(c, store.dirtyRows(), store.getCursor()) }
-            if (c === client) {
-                changed = withContext(Dispatchers.IO) { store.applySync(result.first, result.second, result.third) }
-                error = null; last = LocalDateTime.now()
-            }
-        } catch (e: SyncError) {
-            error = e.message
-        } catch (e: Exception) {
-            log(e)
-            error = "알 수 없는 문제로 동기화하지 못했습니다."
-        }
-        syncing = false
-        if (changed) { rev++; lookRev++ }  // PC에서 테마를 바꿨을 수도 있다
-        if (again) { again = false; runSync() }
+        if (core.client == null) return pull()
+        val changed = withContext(Dispatchers.IO) { core.syncOnce() }
+        pull()
+        if (changed) { rev++; lookRev++; widgets() }  // PC에서 테마를 바꿨을 수도 있다
     }
 
     /** 앱이 보이는 동안 20초마다: 공휴일 확인, 동기화, 날짜 넘어감 */
@@ -121,9 +89,9 @@ class AppState(context: Context, private val scope: CoroutineScope) {
         var today = LocalDate.now()
         while (true) {
             if (awake) {
-                if (withContext(Dispatchers.IO) { days.fetch() }) rev++
+                if (withContext(Dispatchers.IO) { days.fetch() }) { rev++; widgets() }
                 runSync()
-                if (LocalDate.now() != today) { today = LocalDate.now(); rev++ }
+                if (LocalDate.now() != today) { today = LocalDate.now(); rev++; widgets() }
             }
             delay(20_000)
         }

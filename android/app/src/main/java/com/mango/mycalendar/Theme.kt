@@ -94,6 +94,7 @@ data class Palette(
     val dark: Boolean, val accent: String, val onAccent: String, val soft: String, val line: String,
     val pale: String, val paper: String, val ink: String, val sub: String, val red: String, val blue: String,
     val green: String, val today: String, val hint: String, val fill: List<String>,
+    val dots: List<String>,  // 분류 점 색 (위젯 달력)
 ) {
     companion object {
         const val CHIP_INK = "#35313a"  // 일정 칸 글자. 칸 색이 늘 연해서 진한 색
@@ -110,7 +111,7 @@ data class Palette(
                 dark, accent, t["on_strong"] as String, soft, t["line"] as String,
                 Theme.mix(paper, soft, .45), paper, ink, Theme.mix(ink, paper, .38),
                 if (dark) "#ff9fa2" else "#9e0000", if (dark) "#9cc8ff" else "#4a6e92", if (dark) "#9be3c4" else "#55705e",
-                Theme.mix(accent, ink, .25), Theme.mix(ink, paper, .6), fill,
+                Theme.mix(accent, ink, .25), Theme.mix(ink, paper, .6), fill, cats,
             )
         }
     }

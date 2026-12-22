@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_events">오늘과 다가오는 일정</string>
+    <string name="widget_month_small">이번 달 달력 (작게)</string>
+    <string name="widget_month">이번 달 달력</string>
+</resources>

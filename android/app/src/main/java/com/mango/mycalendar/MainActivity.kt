@@ -1,6 +1,8 @@
 package com.mango.mycalendar
 
+import android.content.Intent
 import android.os.Bundle
+import java.time.LocalDate
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -28,6 +30,8 @@ class MainActivity : ComponentActivity() {
                 app.keep()
             }
         }
+        SyncWorker.schedule(applicationContext)
+        handle(intent)
         setContent {
             val systemDark = isSystemInDarkTheme()
             val pal = remember(app.lookRev, systemDark) { app.palette(systemDark) }
@@ -39,6 +43,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
             Root(app, pal)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    /** 위젯에서 들어왔을 때: "+"는 오늘 일정 쓰기, 날짜는 그날 화면 */
+    private fun handle(intent: Intent?) {
+        when {
+            intent?.action == ACTION_ADD -> app.day = LocalDate.now()
+            intent?.data?.scheme == "tomato" -> runCatching { LocalDate.parse(intent.data!!.lastPathSegment) }.getOrNull()?.let { app.day = it }
         }
     }
 

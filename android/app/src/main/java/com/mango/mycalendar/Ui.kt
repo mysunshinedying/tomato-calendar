@@ -27,6 +27,8 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -391,6 +393,18 @@ fun LookDialog(app: AppState, pal: Palette, close: () -> Unit) {
         Spacer(Modifier.height(6.dp))
         T("밝기", 14, pal.ink, 700)
         Chips(listOf("system" to "폰 설정 따라", "light" to "밝게", "dark" to "어둡게", "pc" to "PC와 같게"), "bright", "system")
+        Spacer(Modifier.height(6.dp))
+        T("위젯 바탕", 14, pal.ink, 700)
+        var alpha by remember { mutableFloatStateOf(app.store.getString("widget_alpha", "100").toFloatOrNull() ?: 100f) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Slider(alpha, { alpha = it }, Modifier.weight(1f), valueRange = 0f..100f, steps = 9,
+                onValueChangeFinished = { app.setLook("widget_alpha", alpha.toInt().toString()) },
+                colors = SliderDefaults.colors(thumbColor = c(pal.ink), activeTrackColor = c(pal.accent), inactiveTrackColor = c(pal.line),
+                    activeTickColor = c(pal.ink).copy(alpha = .3f), inactiveTickColor = c(pal.ink).copy(alpha = .3f)))
+            Spacer(Modifier.width(10.dp))
+            T("불투명 ${alpha.toInt()}%", 13, pal.ink, modifier = Modifier.width(78.dp))
+        }
+        T("위젯 색과 밝기도 위의 테마·밝기를 따라갑니다. 바탕을 투명하게 하면 바탕화면에 맞춰 밝기를 골라주세요.", 12, pal.sub)
     }
 }
 
