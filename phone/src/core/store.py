@@ -10,6 +10,7 @@ from pathlib import Path
 CATS = ["마감", "일정", "약속", "취미", "기념일", "기타"]  # 분류의 기본 이름
 NAMES = "category-names"  # 바꾼 이름을 담아두는 줄. 지운 일정으로 표시해서 화면에는 안 나온다
 REPEAT = "repeat-rules"  # 매년 반복하는 일정 목록. 같은 방식으로 숨겨서 예전 버전과도 연동이 깨지지 않는다
+LOOK = "theme-info"  # PC에서 고른 테마. 폰이 "PC와 같게"일 때 따라간다
 FIELDS = ("id", "date", "name", "time", "cat", "created", "updated", "deleted")
 
 
@@ -91,6 +92,21 @@ class Store:
             rules.pop(event_id, None)
         now, old = time.time(), self.row(REPEAT)
         self._write(dict(id=REPEAT, date="0001-01-01", name=json.dumps(rules), time="", cat=-1,
+                         created=old["created"] if old else now, updated=now, deleted=1))
+
+    def shared(self, row_id, default=None):
+        """다른 기기와 나눠 쓰는 숨은 값 (반복 목록과 같은 방식)."""
+        row = self.row(row_id)
+        try:
+            return json.loads(row["name"]) if row else default
+        except ValueError:
+            return default
+
+    def set_shared(self, row_id, value):
+        if self.shared(row_id) == value:
+            return
+        now, old = time.time(), self.row(row_id)
+        self._write(dict(id=row_id, date="0001-01-01", name=json.dumps(value), time="", cat=-1,
                          created=old["created"] if old else now, updated=now, deleted=1))
 
     def _lunar(self, day):

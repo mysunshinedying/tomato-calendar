@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QApplication, QDialog, QMenu, QToolTip, QWidget
 
 from . import cover, theme, winpin
 from .slides import Slides
+from .store import LOOK
 from .panels import IMAGES, AdjustOverlay, Editor, SettingsMenu, style
 
 HERE = Path(__file__).parent
@@ -194,6 +195,7 @@ class CalendarWindow(QWidget):
 
     def restyle(self):
         self.t = theme.make(self.theme_key, self.dark, self.own.get(self.mode()))
+        self.store.set_shared(LOOK, {"key": self.theme_key, "dark": self.dark, "own": self.own})  # 폰이 따라올 수 있게
         self.redraw()
 
     def rename_cats(self):

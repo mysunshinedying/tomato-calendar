@@ -10,14 +10,32 @@ from pathlib import Path
 import flet as ft
 
 import about
-from core import holidays, sync
-from core.store import Store, split_time
+from core import holidays, sync, theme
+from core.store import LOOK, Store, split_time
 
 HERE = Path(__file__).parent
 DAYS = json.loads((HERE / "core" / "days.json").read_text(encoding="utf-8"))
-FILL = ["#fec0cb", "#c0dafd", "#fbe6bc", "#c9edda", "#e6d7f0", "#e8e5eb"]
-ACCENT, SOFT, LINE, PALE = "#dccae7", "#f0e6f5", "#e6d7f0", "#faf8fc"
-INK, SUB, RED, BLUE, GREEN = "#35313a", "#6b6472", "#9e0000", "#4a6e92", "#55705e"
+FILL = ["#fec0cb", "#c0dafd", "#fbe6bc", "#c9edda", "#e6d7f0", "#e8e5eb"]  # 일정 칸 색. 어두운 화면에서도 같은 색에 진한 글자
+CHIP_INK = "#35313a"
+ACCENT = ON_ACCENT = SOFT = LINE = PALE = PAPER = INK = SUB = RED = BLUE = GREEN = TODAY = HINT = ""
+LOOKS = [("pc", "PC와 같게")] + [(k, theme.make(k)["name"]) for k in theme.KEYS]
+BRIGHT = [("system", "폰 설정 따라"), ("light", "밝게"), ("dark", "어둡게"), ("pc", "PC와 같게")]
+
+
+def paint(t):
+    """PC 테마(theme.make의 결과)에서 폰 화면 색을 정한다."""
+    global ACCENT, ON_ACCENT, SOFT, LINE, PALE, PAPER, INK, SUB, RED, BLUE, GREEN, TODAY, HINT
+    dark = t["dark"]
+    ACCENT, ON_ACCENT, SOFT, LINE = t["strong"], t["on_strong"], t["soft"], t["line"]
+    PAPER, INK = t["cell"], t["cell_ink"]
+    PALE = theme.mix(PAPER, SOFT, .45)
+    SUB = theme.mix(INK, PAPER, .38)
+    RED, BLUE, GREEN = ("#ff9fa2", "#9cc8ff", "#9be3c4") if dark else ("#9e0000", "#4a6e92", "#55705e")
+    TODAY = theme.mix(ACCENT, INK, .25)
+    HINT = theme.mix(INK, PAPER, .6)
+
+
+paint(theme.make("lavender"))
 WEEK = "일월화수목금토"
 EVERY = 20
 FIRST, LAST = 2010 * 12, 2051 * 12  # 넘겨볼 수 있는 달 (끝은 빼고)
@@ -28,8 +46,8 @@ def data_folder():
     return Path(os.environ.get("FLET_APP_STORAGE_DATA") or HERE / "storage")
 
 
-def text(value="", size=14, weight=500, color=INK, **more):
-    return ft.Text(value, size=size, weight=getattr(ft.FontWeight, f"W_{weight}"), color=color, **more)
+def text(value="", size=14, weight=500, color=None, **more):
+    return ft.Text(value, size=size, weight=getattr(ft.FontWeight, f"W_{weight}"), color=color or INK, **more)
 
 
 class Cell:
@@ -59,13 +77,13 @@ class Cell:
         self.note.value = holiday or term or lunar
         self.note.color = RED if holiday else GREEN if term else SUB
         inside, today = date.month == month, date == dt.date.today()
-        self.box.bgcolor = SOFT if today else "#ffffff" if inside else PALE
+        self.box.bgcolor = SOFT if today else PAPER if inside else PALE
         self.box.opacity = 1 if inside else 0.55
         edge = ft.BorderSide(1, LINE)
-        self.box.border = ft.Border.all(1, "#b795d1") if today else ft.Border(top=edge)
+        self.box.border = ft.Border.all(1, TODAY) if today else ft.Border(top=edge)
         shown = events if len(events) <= cap else events[:max(0, cap - 1)]
         rows = [ft.Container(
-            text(e["name"], 10, 700 if e["cat"] == 0 else 500, max_lines=1, no_wrap=True,
+            text(e["name"], 10, 700 if e["cat"] == 0 else 500, color=CHIP_INK if e["cat"] >= 0 else INK, max_lines=1, no_wrap=True,
                  overflow=ft.TextOverflow.CLIP, text_align=ft.TextAlign.CENTER),
             bgcolor=FILL[e["cat"]] if e["cat"] >= 0 else None,
             border=ft.Border.all(1, LINE) if e["cat"] < 0 else None,
@@ -113,17 +131,21 @@ class App:
         self.key_path = data_folder() / "firebase-key.json"
         self.error, self.last = None, None
         self.day, self.editing, self.cat, self.time, self.repeat = today, None, 1, "", ""
+        self.shown_look, self.look_wait = None, False
+        self.dark = False
+        self.pick_look(draw=False)
         self.build()
         self.store.on_change = lambda: self.page.run_task(self.soon)
 
     # ── 화면 ──
     def build(self):
         p = self.page
-        p.title, p.padding, p.spacing, p.bgcolor = "토마토 캘린더", 0, 0, "#ffffff"
+        p.title, p.padding, p.spacing, p.bgcolor = "토마토 캘린더", 0, 0, PAPER
         p.fonts = {"SUIT": "fonts/SUIT-Medium.ttf"}
-        p.theme = ft.Theme(font_family="SUIT", color_scheme_seed="#a08ec1",
-                           page_transitions=ft.PageTransitionsTheme(android=ft.PageTransitionTheme.CUPERTINO))
-        p.theme_mode = ft.ThemeMode.LIGHT
+        look = ft.Theme(font_family="SUIT", color_scheme_seed=ACCENT,
+                        page_transitions=ft.PageTransitionsTheme(android=ft.PageTransitionTheme.CUPERTINO))
+        p.theme = p.dark_theme = look
+        p.theme_mode = ft.ThemeMode.DARK if self.dark else ft.ThemeMode.LIGHT
         self.title = text(size=17, weight=700)
         self.sync_text = text(size=11, color=SUB)
         self.sync_icon = ft.Icon(ft.Icons.SYNC, size=14, color=SUB)
@@ -147,6 +169,7 @@ class App:
         header = self.head = ft.Container(ft.Row([
             nav(ft.Icons.CHEVRON_LEFT, -1), self.title, nav(ft.Icons.CHEVRON_RIGHT, 1), self.back,
             ft.Container(expand=True),
+            ft.IconButton(ft.Icons.PALETTE_OUTLINED, on_click=self.open_look, icon_color=SUB, icon_size=19, tooltip="화면 색"),
             ft.Container(ft.Row([self.sync_icon, self.sync_text], spacing=5, tight=True), on_click=tap_sync,
                          on_long_press=self.long_link, padding=ft.Padding(10, 12, 12, 12)),
         ], spacing=0, vertical_alignment=ft.CrossAxisAlignment.CENTER), height=HEAD)
@@ -166,8 +189,8 @@ class App:
             now = dt.date.today()
             self.open_day(now if self.index == now.year * 12 + now.month - 1 else dt.date(self.index // 12, self.index % 12 + 1, 1))
 
-        self.add_text = text(size=13, weight=700)
-        bottom = ft.Container(ft.Row([ft.Icon(ft.Icons.ADD, color=INK, size=18), self.add_text],
+        self.add_text = text(size=13, weight=700, color=ON_ACCENT)
+        bottom = ft.Container(ft.Row([ft.Icon(ft.Icons.ADD, color=ON_ACCENT, size=18), self.add_text],
                                      alignment=ft.MainAxisAlignment.CENTER), bgcolor=ACCENT, height=FOOT, on_click=add)
         p.add(ft.SafeArea(ft.Column([header, week, self.pages, bottom], spacing=0, expand=True), expand=True))
 
@@ -184,6 +207,10 @@ class App:
             if e.route == self.page.views[-1].route:
                 self.close_day()
 
+        async def bright(_):
+            self.pick_look()
+
+        p.on_platform_brightness_change = bright
         p.on_view_pop = popped
         p.on_resize, p.on_app_lifecycle_state_change = resized, life
         self.refresh()
@@ -283,7 +310,7 @@ class App:
             self.page.update()
             await self.name.focus()
 
-        self.name = ft.TextField(hint_text="예: 19:30 저녁 약속", hint_style=ft.TextStyle(color="#b5aebc"), autofocus=True,
+        self.name = ft.TextField(hint_text="예: 19:30 저녁 약속", hint_style=ft.TextStyle(color=HINT), autofocus=True,
                                  on_change=typed, on_submit=save, expand=True, text_size=16, border=ft.InputBorder.NONE,
                                  content_padding=ft.Padding(0, 14, 8, 14), text_style=ft.TextStyle(color=INK))
         self.clock_text = text("시간", 13, color=SUB)
@@ -326,7 +353,7 @@ class App:
                           self.lunar_note, self.problem, self.new], spacing=0, scroll=ft.ScrollMode.AUTO, expand=True)
         self.start(None)
         self.opened += 1
-        self.page.views.append(ft.View(route=f"/day/{self.opened}", padding=0, spacing=0, bgcolor="#ffffff", controls=[ft.SafeArea(ft.Column([
+        self.page.views.append(ft.View(route=f"/day/{self.opened}", padding=0, spacing=0, bgcolor=PAPER, controls=[ft.SafeArea(ft.Column([
             head, ft.Container(body, expand=True, padding=ft.Padding(20, 0, 20, 0)), self.hint_box,
             ft.Container(ft.Row(self.picks, spacing=4), padding=ft.Padding(12, 8, 12, 8)),
         ], spacing=0, expand=True), expand=True)]))
@@ -335,7 +362,62 @@ class App:
     def close_day(self):
         if len(self.page.views) > 1:
             self.page.views.pop()
+        if self.look_wait:
+            return self.pick_look()
         self.refresh()
+
+    # ── 화면 색 ──
+    def pick_look(self, draw=True):
+        """고른 색과 밝기로 화면을 칠한다. 바뀐 게 없으면 그대로 둔다."""
+        look, bright = self.store.get("look", "pc"), self.store.get("bright", "system")
+        pc = self.store.shared(LOOK) or {}
+        key = pc.get("key", "lavender") if look == "pc" else look
+        if bright == "pc":
+            dark = bool(pc.get("dark"))
+        elif bright == "system":
+            dark = self.page.platform_brightness == ft.Brightness.DARK
+        else:
+            dark = bright == "dark"
+        own = (pc.get("own") or {}).get("dark" if dark else "light") if look == "pc" else None
+        now = json.dumps([key, dark, own], sort_keys=True)
+        if now == self.shown_look:
+            return
+        if draw and len(self.page.views) > 1:  # 일정 쓰는 중에는 나온 뒤에 바꾼다
+            self.look_wait = True
+            return
+        self.shown_look, self.look_wait, self.dark = now, False, dark
+        paint(theme.make(key, dark, own))
+        if draw:
+            self.page.controls.clear()
+            self.months = {}
+            self.build()
+
+    def open_look(self, _):
+        def chips(options, setting, base):
+            now = self.store.get(setting, base)
+
+            def chip(value, label):
+                async def tap(_):
+                    self.store.set(setting, value)
+                    self.page.pop_dialog()
+                    self.pick_look()
+                on = value == now
+                return ft.Container(text(label, 13, 700 if on else 500), on_click=tap, padding=ft.Padding(12, 8, 12, 8),
+                                    bgcolor=SOFT if on else PAPER, border=ft.Border.all(2 if on else 1, INK if on else LINE))
+            return ft.Row([chip(v, n) for v, n in options], wrap=True, spacing=6, run_spacing=6)
+
+        async def close(_):
+            self.page.pop_dialog()
+
+        pc = self.store.shared(LOOK)
+        note = "PC에서 고른 테마를 연동으로 받아옵니다." if pc else "PC가 연동되면 PC에서 고른 테마를 따라갑니다. 지금은 라벤더입니다."
+        self.page.show_dialog(ft.AlertDialog(
+            title=text("화면 색", 19, 700),
+            content=ft.Column([text("테마", 14, 700), chips(LOOKS, "look", "pc"), text(note, 12, color=SUB),
+                               ft.Container(height=6), text("밝기", 14, 700), chips(BRIGHT, "bright", "system")],
+                              tight=True, spacing=8, width=360),
+            bgcolor=PAPER, shape=ft.RoundedRectangleBorder(radius=0),
+            actions=[ft.TextButton("닫기", on_click=close)]))
 
     def start(self, event):
         """새로 쓰기(None) 또는 이미 있는 일정 고치기."""
@@ -365,7 +447,8 @@ class App:
     def set_cat(self, i, draw=True):
         self.cat = i
         for k, box in enumerate(self.picks):
-            box.bgcolor = FILL[k] if k == i else "#ffffff"
+            box.bgcolor = FILL[k] if k == i else PAPER
+            box.content.color = CHIP_INK if k == i else INK
             box.border = ft.Border.all(2, INK if k == i else FILL[k])
         if draw:
             self.page.update()
@@ -377,7 +460,7 @@ class App:
         self.repeat = kind
         self.lunar_note.visible = False
         for k, box in self.again:
-            box.bgcolor = SOFT if k == kind else "#ffffff"
+            box.bgcolor = SOFT if k == kind else PAPER
             box.border = ft.Border.all(2 if k == kind else 1, INK if k == kind else ACCENT)
             box.opacity = .4 if k == "lunar" and not lunar else 1
         self.trash.content.value = "삭제 (매년 모두)" if self.editing and kind else "삭제"
@@ -497,7 +580,7 @@ class App:
             content=ft.Column([state, info, ft.Container(height=1, bgcolor=LINE), text(about.TITLE, 15, 700), text(about.STORY, 13, color=SUB),
                                text(about.BUGS, 13, color=SUB), text(about.CONTACT, 14, 700, selectable=True)],
                               tight=True, spacing=10, scroll=ft.ScrollMode.AUTO),
-            bgcolor="#ffffff", shape=ft.RoundedRectangleBorder(radius=0),
+            bgcolor=PAPER, shape=ft.RoundedRectangleBorder(radius=0),
             actions=[ft.TextButton("키 파일 고르기", on_click=choose), ft.TextButton("연동 끊기", on_click=cut, visible=bool(self.client)),
                      ft.TextButton("닫기", on_click=close)]))
 
@@ -537,6 +620,7 @@ class App:
             self.error = "알 수 없는 문제로 동기화하지 못했습니다."
         self.syncing = False
         if changed:
+            self.pick_look()  # PC에서 테마를 바꿨을 수 있다
             self.refresh()
         else:
             self.show_sync()
