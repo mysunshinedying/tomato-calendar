@@ -72,9 +72,14 @@ object Core {
     }
 
     /** 앱 화면·위젯이 같이 쓰는 색. systemDark가 없으면 폰 설정을 직접 본다. */
-    fun palette(systemDark: Boolean? = null): Palette {
+    /** 위젯 색: 테마는 앱과 같고, 밝기는 위젯만 따로 고를 수 있다 (바탕화면에 맞추게) */
+    fun widgetPalette(): Palette = when (val b = store.getString("widget_bright", "app")) {
+        "light", "dark" -> palette(bright = b)
+        else -> palette()
+    }
+
+    fun palette(systemDark: Boolean? = null, bright: String = store.getString("bright", "system")): Palette {
         val look = store.getString("look", "pc")
-        val bright = store.getString("bright", "system")
         val pc = store.shared(LOOK)
         val key = if (look == "pc") pc?.optString("key", "lavender") ?: "lavender" else look
         val sys = systemDark ?: ((app.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)
@@ -93,6 +98,7 @@ object Core {
             EventsWidget().updateAll(app)
             MonthSmallWidget().updateAll(app)
             MonthWidget().updateAll(app)
+            WideWidget().updateAll(app)
         }.onFailure { log(it) }
     }
 }

@@ -394,6 +394,9 @@ fun LookDialog(app: AppState, pal: Palette, close: () -> Unit) {
         T("밝기", 14, pal.ink, 700)
         Chips(listOf("system" to "폰 설정 따라", "light" to "밝게", "dark" to "어둡게", "pc" to "PC와 같게"), "bright", "system")
         Spacer(Modifier.height(6.dp))
+        T("위젯 밝기", 14, pal.ink, 700)
+        Chips(listOf("app" to "앱과 같게", "light" to "밝게", "dark" to "어둡게"), "widget_bright", "app")
+        Spacer(Modifier.height(6.dp))
         T("위젯 바탕", 14, pal.ink, 700)
         var alpha by remember { mutableFloatStateOf(app.store.getString("widget_alpha", "100").toFloatOrNull() ?: 100f) }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -404,7 +407,7 @@ fun LookDialog(app: AppState, pal: Palette, close: () -> Unit) {
             Spacer(Modifier.width(10.dp))
             T("불투명 ${alpha.toInt()}%", 13, pal.ink, modifier = Modifier.width(78.dp))
         }
-        T("위젯 색과 밝기도 위의 테마·밝기를 따라갑니다. 바탕을 투명하게 하면 바탕화면에 맞춰 밝기를 골라주세요.", 12, pal.sub)
+        T("위젯 색은 위의 테마를 따라갑니다. 바탕을 투명하게 했으면 위젯 밝기를 바탕화면에 맞춰 골라주세요. 밝은 바탕화면이면 밝게.", 12, pal.sub)
     }
 }
 

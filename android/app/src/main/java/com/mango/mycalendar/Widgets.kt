@@ -26,6 +26,7 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -84,51 +85,47 @@ private fun Frame(pal: Palette, alpha: Float, content: @Composable () -> Unit) =
     Box(GlanceModifier.fillMaxSize().background(cp(pal.paper, alpha)).cornerRadius(18.dp).padding(12.dp)) { content() }
 
 // ── ① 일정 ──
-class EventsWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Single
+private class Upcoming(val today: LocalDate, val note: String, val holiday: Boolean, val rows: List<Pair<String, Event?>>)
 
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val core = Core.init(context)
-        val pal = core.palette()
-        val alpha = widgetAlpha(core.store)
-        val today = LocalDate.now()
-        val (lunar, term, holiday) = core.days[today]
-        val found = core.store.between(today.toString(), today.plusDays(13).toString())
-        val rows = mutableListOf<Pair<String, Event?>>()  // 날짜 줄은 (글, null), 일정은 (글, 일정)
-        for (n in 0..13) {
-            val d = today.plusDays(n.toLong())
-            val list = found[d.toString()].orEmpty()
-            if (list.isEmpty()) continue
-            rows += (if (n == 0) "오늘" else if (n == 1) "내일" else "${d.monthValue}.${d.dayOfMonth} (${WEEK[d.dayOfWeek.value % 7]})") to null
-            for (e in list) rows += (if (e.time.isNotEmpty()) "${e.time}  ${e.name}" else e.name) to e
+private fun upcoming(core: Core): Upcoming {
+    val today = LocalDate.now()
+    val (lunar, term, holiday) = core.days[today]
+    val found = core.store.between(today.toString(), today.plusDays(13).toString())
+    val rows = mutableListOf<Pair<String, Event?>>()  // 날짜 줄은 (글, null), 일정은 (글, 일정)
+    for (n in 0..13) {
+        val d = today.plusDays(n.toLong())
+        val list = found[d.toString()].orEmpty()
+        if (list.isEmpty()) continue
+        rows += (if (n == 0) "오늘" else if (n == 1) "내일" else "${d.monthValue}.${d.dayOfMonth} (${WEEK[d.dayOfWeek.value % 7]})") to null
+        for (e in list) rows += (if (e.time.isNotEmpty()) "${e.time}  ${e.name}" else e.name) to e
+    }
+    val note = listOf("음력 $lunar".takeIf { lunar.isNotEmpty() }, holiday.ifEmpty { term }.ifEmpty { null }).filterNotNull().joinToString(" · ")
+    return Upcoming(today, note, holiday.isNotEmpty(), rows)
+}
+
+@Composable
+private fun EventsPart(context: Context, pal: Palette, u: Upcoming, modifier: GlanceModifier) {
+    Column(modifier) {
+        Row(GlanceModifier.fillMaxWidth().clickable(openApp(context))) {
+            Column(GlanceModifier.defaultWeight()) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Label(u.today.dayOfMonth.toString(), 30.sp, if (u.holiday || u.today.dayOfWeek.value == 7) pal.red else pal.ink, true)
+                    Spacer(GlanceModifier.width(5.dp))
+                    Label("${WEEK[u.today.dayOfWeek.value % 7]}요일", 12.sp, pal.sub, true, GlanceModifier.padding(bottom = 4.dp))
+                }
+                Label(u.note, 10.sp, if (u.holiday) pal.red else pal.sub)
+            }
+            Plus(context, pal, 30.dp)
         }
-        val note = listOf("음력 $lunar".takeIf { lunar.isNotEmpty() }, holiday.ifEmpty { term }.ifEmpty { null }).filterNotNull().joinToString(" · ")
-        provideContent {
-            Frame(pal, alpha) {
-                Column(GlanceModifier.fillMaxSize()) {
-                    Row(GlanceModifier.fillMaxWidth().clickable(openApp(context))) {
-                        Column(GlanceModifier.defaultWeight()) {
-                            Row(verticalAlignment = Alignment.Bottom) {
-                                Label(today.dayOfMonth.toString(), 30.sp, if (holiday.isNotEmpty() || today.dayOfWeek.value == 7) pal.red else pal.ink, true)
-                                Spacer(GlanceModifier.width(5.dp))
-                                Label("${WEEK[today.dayOfWeek.value % 7]}요일", 12.sp, pal.sub, true, GlanceModifier.padding(bottom = 4.dp))
-                            }
-                            Label(note, 10.sp, if (holiday.isNotEmpty()) pal.red else pal.sub)
-                        }
-                        Plus(context, pal, 30.dp)
-                    }
-                    Spacer(GlanceModifier.height(4.dp))
-                    if (rows.isEmpty()) Label("2주 안에 일정이 없습니다", 11.sp, pal.sub, modifier = GlanceModifier.padding(top = 6.dp))
-                    LazyColumn(GlanceModifier.fillMaxSize()) {
-                        items(rows) { (text, e) ->
-                            if (e == null) Label(text, 10.sp, pal.sub, true, GlanceModifier.padding(top = 5.dp, bottom = 2.dp).clickable(openApp(context)))
-                            else Column(GlanceModifier.padding(bottom = 3.dp)) {
-                                Box(GlanceModifier.fillMaxWidth().background(cp(if (e.cat >= 0) pal.fill[e.cat] else pal.line))
-                                    .padding(horizontal = 7.dp, vertical = 3.dp).clickable(openDay(context, LocalDate.parse(e.date)))) {
-                                    Label(text, 12.sp, if (e.cat >= 0) Palette.CHIP_INK else pal.ink, e.cat == 0)
-                                }
-                            }
-                        }
+        Spacer(GlanceModifier.height(4.dp))
+        if (u.rows.isEmpty()) Label("2주 안에 일정이 없습니다", 11.sp, pal.sub, modifier = GlanceModifier.padding(top = 6.dp))
+        LazyColumn(GlanceModifier.fillMaxSize()) {
+            items(u.rows) { (text, e) ->
+                if (e == null) Label(text, 10.sp, pal.sub, true, GlanceModifier.padding(top = 5.dp, bottom = 2.dp).clickable(openApp(context)))
+                else Column(GlanceModifier.padding(bottom = 3.dp)) {
+                    Box(GlanceModifier.fillMaxWidth().background(cp(if (e.cat >= 0) pal.fill[e.cat] else pal.line))
+                        .padding(horizontal = 7.dp, vertical = 3.dp).clickable(openDay(context, LocalDate.parse(e.date)))) {
+                        Label(text, 12.sp, if (e.cat >= 0) Palette.CHIP_INK else pal.ink, e.cat == 0)
                     }
                 }
             }
@@ -136,37 +133,50 @@ class EventsWidget : GlanceAppWidget() {
     }
 }
 
+class EventsWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Single
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val core = Core.init(context)
+        val pal = core.widgetPalette()
+        val alpha = widgetAlpha(core.store)
+        val u = upcoming(core)
+        provideContent { Frame(pal, alpha) { EventsPart(context, pal, u, GlanceModifier.fillMaxSize()) } }
+    }
+}
+
 // ── 달력 (②는 작게, ③은 크게) ──
 @Composable
-private fun MonthGrid(context: Context, core: Core, pal: Palette, big: Boolean, found: Map<String, List<Event>>, first: LocalDate, today: LocalDate) {
+private fun MonthGrid(context: Context, core: Core, pal: Palette, big: Boolean, dots: Boolean, found: Map<String, List<Event>>, first: LocalDate, today: LocalDate) {
     val lead = first.dayOfWeek.value % 7
     val weeks = (lead + first.lengthOfMonth() + 6) / 7
     Row(GlanceModifier.fillMaxWidth().padding(bottom = if (big) 4.dp else 1.dp)) {
-        for (i in 0..6) Label(WEEK[i].toString(), if (big) 11.sp else 8.sp, if (i == 0) pal.red else if (i == 6) pal.blue else pal.sub, true,
+        for (i in 0..6) Label(WEEK[i].toString(), if (big) 11.sp else 10.sp, if (i == 0) pal.red else if (i == 6) pal.blue else pal.sub, true,
             GlanceModifier.defaultWeight(), TextAlign.Center)
     }
     Column(GlanceModifier.fillMaxSize()) {
         for (w in 0 until weeks) Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
             for (d in 0..6) {
                 val n = w * 7 + d - lead + 1
-                val cell = GlanceModifier.defaultWeight().fillMaxSize()
+                val cell = GlanceModifier.defaultWeight().fillMaxHeight()  // fillMaxSize를 쓰면 한 칸이 줄 전체를 차지한다
                 if (n < 1 || n > first.lengthOfMonth()) { Box(cell) {}; continue }
                 val day = first.withDayOfMonth(n)
                 val holiday = core.days[day][2].isNotEmpty()
                 val isToday = day == today
                 val ink = if (isToday) pal.onAccent else if (d == 0 || holiday) pal.red else if (d == 6) pal.blue else pal.ink
-                val circle = if (big) 26.dp else 17.dp
+                val circle = if (big) 26.dp else if (dots) 19.dp else 21.dp
                 Column(cell.clickable(if (big) openDay(context, day) else openApp(context)), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalAlignment = Alignment.CenterVertically) {
                     Box(GlanceModifier.size(circle).let { if (isToday) it.background(cp(pal.accent)).cornerRadius(circle / 2) else it }, Alignment.Center) {
-                        Label(n.toString(), if (big) 14.sp else 9.sp, ink, isToday, align = TextAlign.Center)
+                        Label(n.toString(), if (big) 14.sp else if (dots) 11.sp else 12.sp, ink, isToday, align = TextAlign.Center)
                     }
-                    if (big) {
+                    if (dots) {
                         val ev = found[day.toString()].orEmpty().take(3)
-                        Row(GlanceModifier.height(7.dp).padding(top = 2.dp)) {
+                        Row(GlanceModifier.height(if (big) 7.dp else 4.dp).padding(top = if (big) 2.dp else 0.dp)) {
                             for ((i, e) in ev.withIndex()) {
                                 if (i > 0) Spacer(GlanceModifier.width(2.dp))
-                                Box(GlanceModifier.size(5.dp).background(cp(if (e.cat >= 0) pal.dots[e.cat] else pal.sub)).cornerRadius(3.dp)) {}
+                                val dot = if (big) 5.dp else 3.dp
+                                Box(GlanceModifier.size(dot).background(cp(if (e.cat >= 0) pal.dots[e.cat] else pal.sub)).cornerRadius(dot)) {}
                             }
                         }
                     }
@@ -181,7 +191,7 @@ open class MonthBase(private val big: Boolean) : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val core = Core.init(context)
-        val pal = core.palette()
+        val pal = core.widgetPalette()
         val alpha = widgetAlpha(core.store)
         val today = LocalDate.now()
         val first = today.withDayOfMonth(1)
@@ -191,11 +201,38 @@ open class MonthBase(private val big: Boolean) : GlanceAppWidget() {
                 Column(GlanceModifier.fillMaxSize()) {
                     Row(GlanceModifier.fillMaxWidth().clickable(openApp(context)).padding(bottom = if (big) 6.dp else 3.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Label(if (big) "${first.year}.${first.monthValue}" else "${first.monthValue}월", if (big) 20.sp else 13.sp, pal.ink, true,
+                        Label(if (big) "${first.year}.${first.monthValue}" else "${first.monthValue}월", if (big) 20.sp else 15.sp, pal.ink, true,
                             GlanceModifier.defaultWeight())
                         if (big) Plus(context, pal, 32.dp)
                     }
-                    MonthGrid(context, core, pal, big, found, first, today)
+                    MonthGrid(context, core, pal, big, big, found, first, today)
+                }
+            }
+        }
+    }
+}
+
+/** ④ ①+② 합친 4×2: 왼쪽 일정, 오른쪽 점 있는 작은 달력 */
+class WideWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Single
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val core = Core.init(context)
+        val pal = core.widgetPalette()
+        val alpha = widgetAlpha(core.store)
+        val u = upcoming(core)
+        val first = u.today.withDayOfMonth(1)
+        val found = core.store.between(first.toString(), first.plusMonths(1).minusDays(1).toString())
+        provideContent {
+            Frame(pal, alpha) {
+                Row(GlanceModifier.fillMaxSize()) {
+                    EventsPart(context, pal, u, GlanceModifier.defaultWeight().fillMaxHeight())
+                    Spacer(GlanceModifier.width(10.dp))
+                    Box(GlanceModifier.width(1.dp).fillMaxHeight().background(cp(pal.line))) {}
+                    Spacer(GlanceModifier.width(8.dp))
+                    Column(GlanceModifier.defaultWeight().fillMaxHeight()) {
+                        MonthGrid(context, core, pal, false, true, found, first, u.today)
+                    }
                 }
             }
         }
@@ -214,6 +251,7 @@ abstract class Receiver : GlanceAppWidgetReceiver() {
 class EventsReceiver : Receiver() { override val glanceAppWidget = EventsWidget() }
 class MonthSmallReceiver : Receiver() { override val glanceAppWidget = MonthSmallWidget() }
 class MonthReceiver : Receiver() { override val glanceAppWidget = MonthWidget() }
+class WideReceiver : Receiver() { override val glanceAppWidget = WideWidget() }
 
 /** 앱을 안 열어도: 동기화하고 위젯을 새로 그린다. 30분마다, 그리고 자정 직후에. */
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
