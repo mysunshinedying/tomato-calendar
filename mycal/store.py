@@ -9,6 +9,7 @@ from pathlib import Path
 
 CATS = ["마감", "일정", "약속", "취미", "기념일", "기타"]  # 분류의 기본 이름
 NAMES = "category-names"  # 바꾼 이름을 담아두는 줄. 지운 일정으로 표시해서 화면에는 안 나온다
+REPEAT = "repeat-rules"  # 매년 반복하는 일정 목록. 같은 방식으로 숨겨서 예전 버전과도 연동이 깨지지 않는다
 FIELDS = ("id", "date", "name", "time", "cat", "created", "updated", "deleted")
 
 
@@ -52,6 +53,7 @@ class Store:
         self.on_change = None
         self.undo_stack = []
         self._names = None
+        self.days = None  # {"20261225": [음력, 절기, 공휴일]}. 음력 반복에 쓴다
 
     # ── 설정 ──
     def get(self, key, default=None):
@@ -69,6 +71,67 @@ class Store:
                 f"SELECT {','.join(FIELDS)} FROM events WHERE deleted=0 AND date BETWEEN ? AND ? "
                 "ORDER BY date, time, created", (first, last)):
             out.setdefault(row[1], []).append(dict(zip(FIELDS, row)))
+        return self._add_repeats(out, first, last)
+
+    def repeats(self):
+        """{일정 고유번호: "year" 또는 "lunar"}"""
+        row = self.row(REPEAT)
+        try:
+            return json.loads(row["name"]) if row else {}
+        except ValueError:
+            return {}
+
+    def set_repeat(self, event_id, kind):
+        rules = self.repeats()
+        if rules.get(event_id, "") == kind:
+            return
+        if kind:
+            rules[event_id] = kind
+        else:
+            rules.pop(event_id, None)
+        now, old = time.time(), self.row(REPEAT)
+        self._write(dict(id=REPEAT, date="0001-01-01", name=json.dumps(rules), time="", cat=-1,
+                         created=old["created"] if old else now, updated=now, deleted=1))
+
+    def _lunar(self, day):
+        text = (self.days or {}).get(day.strftime("%Y%m%d"), [""])[0]
+        return None if not text or text.startswith("윤") else text
+
+    def _add_repeats(self, out, first, last):
+        rules = self.repeats()
+        if not rules:
+            return out
+        marks = ",".join("?" * len(rules))
+        events = [dict(zip(FIELDS, r)) for r in self.db.execute(
+            f"SELECT {','.join(FIELDS)} FROM events WHERE deleted=0 AND date < ? AND id IN ({marks})", (last, *rules))]
+        if not events:
+            return out
+        solar, lunar = {}, {}
+        for e in events:
+            start = dt.date.fromisoformat(e["date"])
+            if rules[e["id"]] == "lunar":
+                key = self._lunar(start)
+                if key:
+                    lunar.setdefault(key, []).append(e)
+            else:
+                solar.setdefault((start.month, start.day), []).append(e)
+        day, end = dt.date.fromisoformat(first), dt.date.fromisoformat(last)
+        while day <= end:
+            found = list(solar.get((day.month, day.day), []))
+            if day.month == 2 and day.day == 28 and (day + dt.timedelta(1)).month == 3:
+                found += solar.get((2, 29), [])  # 2월 29일 일정은 평년에 28일에 보인다
+            moon = self._lunar(day)
+            if moon:
+                found += lunar.get(moon, [])
+                m, d = moon.split(".")
+                after = self._lunar(day + dt.timedelta(1))
+                if d == "29" and after and after.endswith(".1"):
+                    found += lunar.get(f"{m}.30", [])  # 30일이 없는 달에는 29일에 보인다
+            iso = day.isoformat()
+            new = [dict(e, date=iso, repeat=rules[e["id"]]) for e in found if e["date"] < iso]
+            if new:
+                out[iso] = sorted(out.get(iso, []) + new, key=lambda e: (e["time"], e["created"]))
+            day += dt.timedelta(1)
         return out
 
     def row(self, event_id):
@@ -129,6 +192,7 @@ class Store:
 
     def delete(self, event_id):
         self.edit(event_id, deleted=1)
+        self.set_repeat(event_id, "")
 
     def undo(self):
         """마지막 추가·수정·삭제를 되돌리고 그 일정의 날짜를 돌려준다."""

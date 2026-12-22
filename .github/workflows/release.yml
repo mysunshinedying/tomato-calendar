@@ -5,7 +5,7 @@ name: 설치 파일 만들기
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md"]
+    paths-ignore: ["**.md", "holidays.json", "holidays_extra.json", ".github/workflows/holidays.yml"]
   workflow_dispatch:
     inputs:
       version:

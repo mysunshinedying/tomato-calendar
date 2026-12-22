@@ -103,6 +103,7 @@ class App:
     def __init__(self, page):
         self.page = page
         self.store = Store(data_folder())
+        self.store.days = DAYS
         today = dt.date.today()
         self.index, self.goal = today.year * 12 + today.month - 1, None  # 보고 있는 달, 넘어가는 중인 달
         self.months = {}

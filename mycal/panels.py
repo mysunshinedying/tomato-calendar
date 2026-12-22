@@ -153,6 +153,17 @@ class Editor(QFrame):
             grid.addWidget(b, i // 3, i % 3)
             self.cats.append(b)
         box.addLayout(grid)
+        again = QHBoxLayout()
+        again.setSpacing(4)
+        self.repeat, self.again = "", []
+        for kind, name in (("", "한 번만"), ("year", "매년"), ("lunar", "음력 매년")):
+            b = QPushButton(name, objectName="cat", checkable=True)
+            b.setFixedHeight(28)
+            b.setFocusPolicy(Qt.NoFocus)
+            b.clicked.connect(lambda _=False, k=kind: self.pick_repeat(k))
+            again.addWidget(b)
+            self.again.append((kind, b))
+        box.addLayout(again)
         self.remove = QPushButton("삭제", objectName="danger")
         self.remove.setFixedHeight(30)
         self.remove.setFocusPolicy(Qt.NoFocus)
@@ -197,6 +208,8 @@ class Editor(QFrame):
     def load(self, event):
         self.event_id = event["id"] if event else None
         self.pick(event["cat"] if event else 1)
+        self.pick_repeat(self.win.store.repeats().get(event["id"], "") if event else "")
+        self.remove.setText("삭제 (매년 모두)" if event and self.repeat else "삭제")
         self.edit.pre = ""
         self.edit.setText(f"{event['time']} {event['name']}".strip() if event else "")
         self.remove.setVisible(bool(event))
@@ -206,6 +219,11 @@ class Editor(QFrame):
         self.cat = i
         for k, b in enumerate(self.cats):
             b.setChecked(k == i)
+
+    def pick_repeat(self, kind):
+        self.repeat = kind
+        for k, b in self.again:
+            b.setChecked(k == kind)
 
     def refresh_suggest(self, text):
         if not self.isVisible():
@@ -256,7 +274,8 @@ class Editor(QFrame):
             if self.event_id:
                 self.win.store.edit(self.event_id, name=name, time=time, cat=self.cat)
             else:
-                self.win.store.add(self.date.isoformat(), name, time, self.cat)
+                self.event_id = self.win.store.add(self.date.isoformat(), name, time, self.cat)
+            self.win.store.set_repeat(self.event_id, self.repeat)
         self.win.redraw()
 
     def delete(self):
@@ -435,17 +454,18 @@ class SettingsMenu(QFrame):
         row.setVerticalSpacing(3)
         for i, key in enumerate(theme.KEYS):
             one = theme.make(key, w.dark)
-            row.addWidget(Swatch([one["strong"], one["weekend"]], t["ink"] if key == w.theme_key else "transparent",
-                                 lambda _=False, k=key: (w.set_theme(k), self.rebuild())), 0, i)
-            row.addWidget(QLabel(one["name"], alignment=Qt.AlignCenter), 1, i)
+            on = key == w.theme_key and not w.own.get(w.mode(), {}).get("strong")
+            row.addWidget(Swatch([one["strong"], one["weekend"]], t["ink"] if on else "transparent",
+                                 lambda _=False, k=key: (w.set_theme(k), self.rebuild())), i // 4 * 2, i % 4)
+            row.addWidget(QLabel(one["name"], alignment=Qt.AlignCenter), i // 4 * 2 + 1, i % 4)
         self.box.addLayout(row)
 
     def add_colors(self, w, t):
         row = QGridLayout()
         row.setHorizontalSpacing(6)
         row.setVerticalSpacing(3)
-        for i, (part, name, now) in enumerate((("cell", "평일 칸", t["cell"]), ("weekend", "주말 칸", t["weekend"]),
-                                               ("ink", "글자", t["text"]))):
+        for i, (part, name, now) in enumerate((("strong", "버튼·선", t["strong"]), ("cell", "평일 칸", t["cell"]),
+                                               ("weekend", "주말 칸", t["weekend"]), ("ink", "글자", t["text"]))):
             row.addWidget(QLabel(name), 0, i)
             row.addWidget(Swatch([now], t["ink"], lambda _=False, p=part, c=now, n=name: self.color(p, c, n), 26), 1, i)
         self.box.addLayout(row)

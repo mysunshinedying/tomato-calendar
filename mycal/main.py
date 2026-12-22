@@ -127,6 +127,10 @@ def main():
         ownicon.dress_shortcuts(folder, "토마토 캘린더")
 
     win.menu.actions_["icon"] = change_icon
+    from .holidays import Holidays
+    from .view import DAYS
+    holidays = Holidays(folder, DAYS, update.info.get("repo", ""))
+    holidays.changed.connect(win.redraw)
     win.menu.actions_["about"] = lambda: About(update, style(win.t)).exec()
 
     def watch():

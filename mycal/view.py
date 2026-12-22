@@ -53,6 +53,7 @@ class CalendarWindow(QWidget):
     def __init__(self, store):
         super().__init__(None, Qt.Tool | Qt.FramelessWindowHint)
         self.store = store
+        store.days = DAYS
         self.setWindowTitle(winpin.TITLE)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
@@ -517,12 +518,17 @@ class CalendarWindow(QWidget):
             if self.sticker_image(s["src"]).isNull():
                 continue
             w, h = self.sticker_size(s)
-            p.save()
-            p.translate(self.sticker_center(s))
-            if s.get("angle"):
-                p.rotate(s["angle"])
             pix = self.sticker_pixmap(s)
-            p.drawPixmap(QRectF(-w / 2, -h / 2, w, h), pix, QRectF(pix.rect()))
+            p.save()
+            if s.get("angle"):
+                p.translate(self.sticker_center(s))
+                p.rotate(s["angle"])
+                p.drawPixmap(QRectF(-w / 2, -h / 2, w, h), pix, QRectF(pix.rect()))
+            else:  # 화면 픽셀에 딱 맞춰 그대로 찍는다. 반 픽셀에 걸치면 다시 늘려 그려져 흐려진다
+                dpr, c = pix.devicePixelRatio(), self.sticker_center(s)
+                corner = QPointF(round((c.x() - pix.width() / dpr / 2) * dpr) / dpr, round((c.y() - pix.height() / dpr / 2) * dpr) / dpr)
+                p.drawPixmap(corner, pix)
+                p.translate(c)
             if s is self.selected:
                 self.draw_handles(p, w, h)
             p.restore()
