@@ -83,6 +83,7 @@ class CalendarWindow(QWidget):
         self.sticker_history = [h for h in history if Path(h).is_file()]
         self.selected, self.pin, self.peek_from = None, None, 0
         self.canvas, self.dirty, self.adjusting, self.drag = None, True, False, None
+        self.ink = self.ink_painter = None
         self.hits, self.cells, self.items = [], [], []
         self.slides = Slides(self, store)
         self.restyle()
@@ -541,13 +542,18 @@ class CalendarWindow(QWidget):
         dpr = self.devicePixelRatioF()
         if self.dirty or self.canvas is None or self.canvas.devicePixelRatio() != dpr \
                 or self.canvas.width() != round(self.bw * dpr) or self.canvas.height() != round(self.bh * dpr):
-            self.canvas = QPixmap(round(self.bw * dpr), round(self.bh * dpr))
-            self.canvas.setDevicePixelRatio(dpr)
-            self.canvas.fill(Qt.transparent)
-            p = QPainter(self.canvas)
-            p.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing | QPainter.SmoothPixmapTransform)
+            # 두 겹으로 그린다: 바탕(칸·그림) → 스티커 → 글자(날짜·일정). 스티커가 일정을 가리지 않는다
+            self.canvas, self.ink = (QPixmap(round(self.bw * dpr), round(self.bh * dpr)) for _ in range(2))
+            for c in (self.canvas, self.ink):
+                c.setDevicePixelRatio(dpr)
+                c.fill(Qt.transparent)
+            p, self.ink_painter = QPainter(self.canvas), QPainter(self.ink)
+            for x in (p, self.ink_painter):
+                x.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing | QPainter.SmoothPixmapTransform)
             self.draw(p)
             p.end()
+            self.ink_painter.end()
+            self.ink_painter = None
             self.dirty = False
         p = QPainter(self)
         p.drawPixmap(PAD, PAD, self.canvas)
@@ -569,8 +575,15 @@ class CalendarWindow(QWidget):
                 corner = QPointF(round((c.x() - pix.width() / dpr / 2) * dpr) / dpr, round((c.y() - pix.height() / dpr / 2) * dpr) / dpr)
                 p.drawPixmap(corner, pix)
                 p.translate(c)
-            if s is self.selected:
-                self.draw_handles(p, w, h)
+            p.restore()
+        p.drawPixmap(PAD, PAD, self.ink)
+        if self.selected:  # 고르고 있는 스티커의 손잡이는 글자 위에
+            s = self.selected
+            p.save()
+            p.translate(self.sticker_center(s))
+            if s.get("angle"):
+                p.rotate(s["angle"])
+            self.draw_handles(p, *self.sticker_size(s))
             p.restore()
         if (self.edge_hover or self.sizing) and not self.adjusting:
             self.draw_edge(p)
@@ -742,28 +755,33 @@ class CalendarWindow(QWidget):
             p.fillRect(QRectF(r.right() - 1, r.y(), 1, r.height()), QColor(t["line"]))
             p.fillRect(QRectF(r.x(), r.bottom() - 1, r.width() - 1, 1), QColor(t["line"]))
             self.cells.append((r, date))
-            p.save()
-            p.setClipRect(r)
-            p.setOpacity(1 if inside else 0.6)
             _, pic = self.day_pic(date)
             if pic and (inside or self.show_["other"]):
+                p.save()
+                p.setClipRect(r)
+                p.setOpacity(1 if inside else 0.6)
                 self.draw_day_pic(p, r, pic)
+                p.restore()
+            q = self.ink_painter or p  # 여기부터 글자는 스티커 위 겹에
+            q.save()
+            q.setClipRect(r)
+            q.setOpacity(1 if inside else 0.6)
             if inside or self.show_["other"]:
-                self.draw_date(p, r, date, ink, flip, part, number, small, fm_small)
+                self.draw_date(q, r, date, ink, flip, part, number, small, fm_small)
             shown = [e for e in events.get(date.isoformat(), []) if not self.only or e["cat"] in self.only]
             over = len(shown) > cap
             y = r.y() + head
             for e in shown[:cap - 1 if over and cap > 1 else cap]:
-                self.draw_event(p, QRectF(r.x() + 6, y, r.width() - 12, step), e, ink, flip, part, body, small, fm_body, fm_small)
+                self.draw_event(q, QRectF(r.x() + 6, y, r.width() - 12, step), e, ink, flip, part, body, small, fm_body, fm_small)
                 y += step
             if over:
                 hidden = len(shown) - (cap - 1 if cap > 1 else cap)
                 if cap > 1:
-                    self.text(p, QRectF(r.x() + 12, y, r.width(), step), f"+{hidden}", small, ink)
+                    self.text(q, QRectF(r.x() + 12, y, r.width(), step), f"+{hidden}", small, ink)
                 else:
-                    self.text(p, QRectF(r.x(), r.y() + 5, r.width() - 8, 22), f"+{hidden}", small, ink,
+                    self.text(q, QRectF(r.x(), r.y() + 5, r.width() - 8, 22), f"+{hidden}", small, ink,
                               Qt.AlignRight | Qt.AlignVCenter)
-            p.restore()
+            q.restore()
 
     def draw_date(self, p, r, date, ink, flip, part, number, small, fm):
         t, key = self.t, date.strftime("%Y%m%d")
