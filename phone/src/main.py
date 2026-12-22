@@ -119,7 +119,7 @@ class App:
     # ── 화면 ──
     def build(self):
         p = self.page
-        p.title, p.padding, p.spacing, p.bgcolor = "케첩 달력", 0, 0, "#ffffff"
+        p.title, p.padding, p.spacing, p.bgcolor = "토마토 캘린더", 0, 0, "#ffffff"
         p.fonts = {"SUIT": "fonts/SUIT-Medium.ttf"}
         p.theme = ft.Theme(font_family="SUIT", color_scheme_seed="#a08ec1",
                            page_transitions=ft.PageTransitionsTheme(android=ft.PageTransitionTheme.CUPERTINO))
