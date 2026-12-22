@@ -15,7 +15,7 @@ from core.store import LOOK, Store, split_time
 
 HERE = Path(__file__).parent
 DAYS = json.loads((HERE / "core" / "days.json").read_text(encoding="utf-8"))
-FILL = ["#fec0cb", "#c0dafd", "#fbe6bc", "#c9edda", "#e6d7f0", "#e8e5eb"]  # 일정 칸 색. 어두운 화면에서도 같은 색에 진한 글자
+FILL = ["#fec0cb", "#c0dafd", "#fbe6bc", "#c9edda", "#e6d7f0", "#e8e5eb"]  # 일정 칸 색(분류별). 테마를 따라 다시 정한다
 CHIP_INK = "#35313a"
 ACCENT = ON_ACCENT = SOFT = LINE = PALE = PAPER = INK = SUB = RED = BLUE = GREEN = TODAY = HINT = ""
 LOOKS = [("pc", "PC와 같게")] + [(k, theme.make(k)["name"]) for k in theme.KEYS]
@@ -26,6 +26,8 @@ def paint(t):
     """PC 테마(theme.make의 결과)에서 폰 화면 색을 정한다."""
     global ACCENT, ON_ACCENT, SOFT, LINE, PALE, PAPER, INK, SUB, RED, BLUE, GREEN, TODAY, HINT
     dark = t["dark"]
+    # 분류 색: PC는 점 색으로 쓰고, 폰은 칸을 칠하므로 연하게. 글자는 늘 진한 색(CHIP_INK)
+    FILL[:] = [c if dark else theme.mix(c, "#ffffff", .62 if n else .7) for n, c in enumerate(t["cats"])]
     ACCENT, ON_ACCENT, SOFT, LINE = t["strong"], t["on_strong"], t["soft"], t["line"]
     PAPER, INK = t["cell"], t["cell_ink"]
     PALE = theme.mix(PAPER, SOFT, .45)
