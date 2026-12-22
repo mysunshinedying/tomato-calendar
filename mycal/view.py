@@ -413,7 +413,18 @@ class CalendarWindow(QWidget):
         a = -math.radians(s.get("angle", 0))
         return QPointF(d.x() * math.cos(a) - d.y() * math.sin(a), d.x() * math.sin(a) + d.y() * math.cos(a))
 
+    @property
+    def sticker_lock(self):
+        return self.store.get("sticker_lock", False)
+
+    def set_sticker_lock(self, on):
+        """고정하면 스티커가 끌리거나 눌리지 않고, 클릭은 아래 날짜 칸으로 간다."""
+        self.store.set("sticker_lock", on)
+        self.select(None)
+
     def sticker_at(self, pos):
+        if self.sticker_lock:
+            return None
         for s in reversed(self.stickers):
             w, h = self.sticker_size(s)
             p = self.sticker_local(s, pos)

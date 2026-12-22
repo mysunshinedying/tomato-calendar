@@ -581,7 +581,12 @@ class SettingsMenu(QFrame):
         plus.clicked.connect(self.new_sticker)
         grid.addWidget(plus, len(recent) // 6, len(recent) % 6)
         grid.setColumnStretch(6, 1)
-        self.box.addWidget(QLabel("스티커"))
+        head = QHBoxLayout()
+        head.addWidget(QLabel("스티커"), 1)
+        lock = Switch("스티커 고정", w.sticker_lock, t, w.set_sticker_lock)
+        lock.setToolTip("실수로 끌리지 않고, 클릭이 아래 날짜 칸으로 통과합니다")
+        head.addWidget(lock)
+        self.box.addLayout(head)
         self.box.addLayout(grid)
 
     def forget(self, src, pos):
