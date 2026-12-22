@@ -11,7 +11,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import QMessageBox, QProgressDialog
 
 HERE = Path(__file__).resolve().parent
@@ -42,6 +42,12 @@ def read_release(data, now):
             return {"version": version, "notes": str(data.get("body") or "").strip()[:800], "url": a["browser_download_url"],
                     "sha": digest[7:].lower(), "size": int(a.get("size") or 0)}
     return None
+
+
+def on_top(box):
+    """프로그램 정보·설정 창이 항상 위에 떠 있어도 그보다 위에 뜨게 한다."""
+    box.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+    QTimer.singleShot(0, lambda: (box.raise_(), box.activateWindow()))
 
 
 class Updater(QObject):
@@ -106,6 +112,7 @@ class Updater(QObject):
         box.setWindowTitle(f"{self.name} 업데이트")
         box.setStyleSheet(self.css())
         box.setText(text)
+        on_top(box)
         return box
 
     def say(self, text):
@@ -131,6 +138,7 @@ class Updater(QObject):
         self.box = QProgressDialog("새 버전을 받는 중입니다.", "취소", 0, 100)
         self.box.setWindowTitle(f"{self.name} 업데이트")
         self.box.setStyleSheet(self.css())
+        on_top(self.box)
         self.box.setMinimumDuration(0)
         self.box.setAutoClose(False)
         self.box.canceled.connect(lambda: setattr(self, "stop", True))
