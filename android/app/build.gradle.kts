@@ -12,7 +12,7 @@ android {
         applicationId = "com.mango.mycalendar"  // 예전 앱과 같아야 덮어 깔린다
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
+        versionCode = 13
         versionName = "1.0.6"
     }
 

@@ -212,7 +212,7 @@ open class MonthBase(private val big: Boolean) : GlanceAppWidget() {
     }
 }
 
-/** ④ ①+② 합친 4×2: 왼쪽 일정, 오른쪽 점 있는 작은 달력 */
+/** ④ ①+② 합친 4×2: 왼쪽 점 있는 작은 달력, 오른쪽 일정 */
 class WideWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Single
 
@@ -226,13 +226,13 @@ class WideWidget : GlanceAppWidget() {
         provideContent {
             Frame(pal, alpha) {
                 Row(GlanceModifier.fillMaxSize()) {
-                    EventsPart(context, pal, u, GlanceModifier.defaultWeight().fillMaxHeight())
-                    Spacer(GlanceModifier.width(10.dp))
-                    Box(GlanceModifier.width(1.dp).fillMaxHeight().background(cp(pal.line))) {}
-                    Spacer(GlanceModifier.width(8.dp))
                     Column(GlanceModifier.defaultWeight().fillMaxHeight()) {
                         MonthGrid(context, core, pal, false, true, found, first, u.today)
                     }
+                    Spacer(GlanceModifier.width(8.dp))
+                    Box(GlanceModifier.width(1.dp).fillMaxHeight().background(cp(pal.line))) {}
+                    Spacer(GlanceModifier.width(10.dp))
+                    EventsPart(context, pal, u, GlanceModifier.defaultWeight().fillMaxHeight())
                 }
             }
         }
