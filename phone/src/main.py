@@ -10,7 +10,7 @@ from pathlib import Path
 import flet as ft
 
 import about
-from core import sync
+from core import holidays, sync
 from core.store import Store, split_time
 
 HERE = Path(__file__).parent
@@ -104,6 +104,7 @@ class App:
         self.page = page
         self.store = Store(data_folder())
         self.store.days = DAYS
+        holidays.load(data_folder(), DAYS)
         today = dt.date.today()
         self.index, self.goal = today.year * 12 + today.month - 1, None  # 보고 있는 달, 넘어가는 중인 달
         self.months = {}
@@ -111,7 +112,7 @@ class App:
         self.client, self.syncing, self.again, self.awake = None, False, False, True
         self.key_path = data_folder() / "firebase-key.json"
         self.error, self.last = None, None
-        self.day, self.editing, self.cat, self.time = today, None, 1, ""
+        self.day, self.editing, self.cat, self.time, self.repeat = today, None, 1, "", ""
         self.build()
         self.store.on_change = lambda: self.page.run_task(self.soon)
 
@@ -295,6 +296,14 @@ class App:
             self.picks.append(ft.Container(text(name, 13, 700, text_align=ft.TextAlign.CENTER), on_click=pick, expand=True, height=38,
                                            alignment=ft.Alignment.CENTER))
 
+        self.again = []
+        for kind, name in (("", "한 번만"), ("year", "매년"), ("lunar", "음력 매년")):
+            async def pick_again(_, kind=kind):
+                self.set_repeat(kind)
+            self.again.append((kind, ft.Container(text(name, 13, text_align=ft.TextAlign.CENTER), on_click=pick_again, expand=True,
+                                                  height=34, alignment=ft.Alignment.CENTER)))
+        self.lunar_note = text("음력 날짜가 없는 날이라 음력 매년은 쓸 수 없습니다.", 12, color=SUB, visible=False)
+
         def word(label, action, color=INK):
             return ft.Container(text(label, 15, 700, color=color), on_click=action, height=HEAD, alignment=ft.Alignment.CENTER,
                                 padding=ft.Padding(14, 0, 14, 0))
@@ -313,7 +322,8 @@ class App:
             padding=ft.Padding(0, 8, 0, 10), border=ft.Border(bottom=ft.BorderSide(1, LINE)))
         body = ft.Column([date, self.listing,
                           ft.Row([self.name, clock], spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER),
-                          self.problem, self.new], spacing=0, scroll=ft.ScrollMode.AUTO, expand=True)
+                          ft.Container(ft.Row([b for _, b in self.again], spacing=4), padding=ft.Padding(0, 4, 0, 6)),
+                          self.lunar_note, self.problem, self.new], spacing=0, scroll=ft.ScrollMode.AUTO, expand=True)
         self.start(None)
         self.opened += 1
         self.page.views.append(ft.View(route=f"/day/{self.opened}", padding=0, spacing=0, bgcolor="#ffffff", controls=[ft.SafeArea(ft.Column([
@@ -333,6 +343,7 @@ class App:
         self.name.value = event["name"] if event else ""
         self.set_time(event["time"] if event else "", False)
         self.set_cat(event["cat"] if event else 1, False)
+        self.set_repeat(self.store.repeats().get(event["id"], "") if event else "", False)
         self.trash.visible = self.new.visible = bool(event)
         self.problem.visible = False
         self.show_hints([])
@@ -356,6 +367,20 @@ class App:
         for k, box in enumerate(self.picks):
             box.bgcolor = FILL[k] if k == i else "#ffffff"
             box.border = ft.Border.all(2, INK if k == i else FILL[k])
+        if draw:
+            self.page.update()
+
+    def set_repeat(self, kind, draw=True):
+        lunar = bool(self.store._lunar(self.day))
+        if kind == "lunar" and not lunar:
+            kind = ""
+        self.repeat = kind
+        self.lunar_note.visible = False
+        for k, box in self.again:
+            box.bgcolor = SOFT if k == kind else "#ffffff"
+            box.border = ft.Border.all(2 if k == kind else 1, INK if k == kind else ACCENT)
+            box.opacity = .4 if k == "lunar" and not lunar else 1
+        self.trash.content.value = "삭제 (매년 모두)" if self.editing and kind else "삭제"
         if draw:
             self.page.update()
 
@@ -413,7 +438,8 @@ class App:
         if self.editing:
             self.store.edit(self.editing, name=name, time=time, cat=self.cat)
         else:
-            self.store.add(self.day.isoformat(), name, time, self.cat)
+            self.editing = self.store.add(self.day.isoformat(), name, time, self.cat)
+        self.store.set_repeat(self.editing, self.repeat)
         self.close_day()
 
     def close(self):
@@ -528,6 +554,8 @@ class App:
         day = dt.date.today()
         while True:
             if self.awake:
+                if await asyncio.to_thread(holidays.fetch, data_folder(), DAYS):
+                    self.refresh()
                 await self.run_sync()
                 if dt.date.today() != day:
                     day = dt.date.today()
