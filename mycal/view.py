@@ -69,6 +69,8 @@ class CalendarWindow(QWidget):
         self.alpha = store.get("alpha", {"light": 95, "dark": 98})
         self.show_ = {**SHOW, **store.get("show", {})}
         self.cover_h = store.get("cover_height")  # 없으면 달력 크기에 맞춰 자동
+        # 날짜 칸 그림: {"2026-12-25": {"src", "size"(칸에 대한 비율), "year"(매년)}}
+        self.day_pics = {k: v for k, v in store.get("day_pics", {}).items() if Path(v["src"]).is_file()}
         self.stickers = [s for s in store.get("stickers", []) if Path(s["src"]).is_file()]  # 예전 기본 스티커는 걸러진다
         self.scale = store.get("font_scale", 100) / 100
         set_family(store.get("font_family"))
@@ -357,6 +359,44 @@ class CalendarWindow(QWidget):
             pix.setDevicePixelRatio(dpr)
             self.scaled[key] = pix
         return self.scaled[key]
+
+    # ── 날짜 칸 그림 ──
+    def day_pic(self, date):
+        """그날의 그림. 그 날짜에 붙인 것이 먼저고, 없으면 매년 붙는 것."""
+        iso = date.isoformat()
+        if iso in self.day_pics:
+            return iso, self.day_pics[iso]
+        for key, pic in self.day_pics.items():
+            if pic.get("year") and key[5:] == iso[5:] and key < iso:
+                return key, pic
+        return None, None
+
+    def set_day_pic(self, date, src=None, **changes):
+        """src를 주면 새로 붙이고, changes로 크기·매년을 바꾸고, 둘 다 없으면 뗀다."""
+        key, pic = self.day_pic(date)
+        key = key or date.isoformat()
+        if src:
+            self.day_pics[date.isoformat()] = {"src": src, "size": (pic or {}).get("size", .42), "year": (pic or {}).get("year", False)}
+        elif changes and pic:
+            pic.update(changes)
+        else:
+            self.day_pics.pop(key, None)
+        self.store.set("day_pics", self.day_pics)
+        self.redraw()
+
+    def draw_day_pic(self, p, r, pic):
+        """칸 오른쪽 아래에 붙인다. 가장 커도 칸 안에 꽉 차는 정도까지."""
+        image = self.sticker_image(pic["src"])
+        if image.isNull():
+            return
+        room = min(r.width(), r.height()) - 6
+        side = max(12, min(room, room * pic.get("size", .42)))
+        k = side / max(image.width(), image.height())
+        w, h = round(image.width() * k), round(image.height() * k)
+        key = ("day", pic["src"], w, h)
+        if key not in self.scaled:
+            self.scaled[key] = image.scaled(w, h, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+        p.drawImage(QPointF(round(r.right() - 3 - w), round(r.bottom() - 3 - h)), self.scaled[key])
 
     def sticker_size(self, s):
         i = self.sticker_image(s["src"])
@@ -705,6 +745,9 @@ class CalendarWindow(QWidget):
             p.save()
             p.setClipRect(r)
             p.setOpacity(1 if inside else 0.6)
+            _, pic = self.day_pic(date)
+            if pic and (inside or self.show_["other"]):
+                self.draw_day_pic(p, r, pic)
             if inside or self.show_["other"]:
                 self.draw_date(p, r, date, ink, flip, part, number, small, fm_small)
             shown = [e for e in events.get(date.isoformat(), []) if not self.only or e["cat"] in self.only]

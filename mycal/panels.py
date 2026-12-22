@@ -164,6 +164,29 @@ class Editor(QFrame):
             again.addWidget(b)
             self.again.append((kind, b))
         box.addLayout(again)
+        pics = QHBoxLayout()
+        pics.setSpacing(6)
+        self.pic_button = QPushButton("칸에 그림 붙이기", objectName="cat")
+        self.pic_button.setFixedHeight(28)
+        self.pic_button.setFocusPolicy(Qt.NoFocus)
+        self.pic_button.clicked.connect(self.pick_pic)
+        self.pic_size = QSlider(Qt.Horizontal, minimum=15, maximum=100)
+        self.pic_size.setToolTip("그림 크기 (100이면 칸에 꽉 찹니다)")
+        self.pic_size.valueChanged.connect(lambda v: self.date and self.win.set_day_pic(self.date, size=v / 100))
+        self.pic_year = QPushButton("그림 매년", objectName="cat", checkable=True)
+        self.pic_year.setFixedSize(72, 28)
+        self.pic_year.setFocusPolicy(Qt.NoFocus)
+        self.pic_year.setToolTip("매년 이 날짜에 같은 그림을 붙입니다")
+        self.pic_year.toggled.connect(lambda on: self.date and self.win.set_day_pic(self.date, year=on))
+        self.pic_off = QPushButton("떼기", objectName="cat")
+        self.pic_off.setFixedSize(52, 28)
+        self.pic_off.setFocusPolicy(Qt.NoFocus)
+        self.pic_off.clicked.connect(lambda: (self.win.set_day_pic(self.date), self.show_pic()))
+        pics.addWidget(self.pic_button, 1)
+        pics.addWidget(self.pic_size, 1)
+        pics.addWidget(self.pic_year)
+        pics.addWidget(self.pic_off)
+        box.addLayout(pics)
         self.remove = QPushButton("삭제", objectName="danger")
         self.remove.setFixedHeight(30)
         self.remove.setFocusPolicy(Qt.NoFocus)
@@ -180,6 +203,7 @@ class Editor(QFrame):
         self.title.setText(f"{date.month}월 {date.day}일 {'월화수목금토일'[date.weekday()]}요일")
         self.fill_day_list(event)
         self.load(event)
+        self.show_pic()
         self.show()
         self.raise_()
         self.win.activateWindow()
@@ -219,6 +243,43 @@ class Editor(QFrame):
         self.cat = i
         for k, b in enumerate(self.cats):
             b.setChecked(k == i)
+
+    def show_pic(self):
+        """이 날짜의 그림이 있으면 크기·매년·떼기를 보여준다."""
+        _, pic = self.win.day_pic(self.date)
+        for b in (self.pic_size, self.pic_year, self.pic_off):
+            b.setVisible(bool(pic))
+            b.blockSignals(True)
+        self.pic_button.setText("그림 바꾸기" if pic else "칸에 그림 붙이기")
+        if pic:
+            self.pic_size.setValue(round(pic.get("size", .42) * 100))
+            self.pic_year.setChecked(bool(pic.get("year")))
+        for b in (self.pic_size, self.pic_year, self.pic_off):
+            b.blockSignals(False)
+        if self.isVisible():
+            self.place()
+
+    def pick_pic(self):
+        """최근 스티커 중에서 고르거나 파일에서 고른다."""
+        m, w = QMenu(self), self.win
+        for src in w.sticker_history[:12]:
+            m.addAction(QIcon(QPixmap.fromImage(w.sticker_image(src)).scaled(40, 40, Qt.KeepAspectRatio, Qt.SmoothTransformation)), "",
+                        lambda s=src: (w.set_day_pic(self.date, s), self.show_pic()))
+        if not m.isEmpty():
+            m.addSeparator()
+        m.addAction("파일에서 고르기...", self.pic_from_file)
+        m.setIconSize(QSize(40, 40))
+        m.exec(self.pic_button.mapToGlobal(QPoint(0, self.pic_button.height())))
+
+    def pic_from_file(self):
+        date = self.date
+        path, _ = QFileDialog.getOpenFileName(self, "칸에 붙일 그림", "", IMAGES)
+        saved = path and self.win.import_image(path, "stickers", 1400)
+        if saved:
+            saved = self.win.same_sticker(saved)
+            self.win.remember_sticker(saved)
+            self.win.set_day_pic(date, saved)
+            self.show_pic()
 
     def pick_repeat(self, kind):
         self.repeat = kind
